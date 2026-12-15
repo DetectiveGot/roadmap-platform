@@ -1,0 +1,131 @@
+Table users {
+  id uuid [pk]
+  google_sub text [not null, unique]
+  email text [not null]
+  name text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table auth_sessions {
+  id uuid [pk]
+  user_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+
+  indexes {
+    user_id
+  }
+}
+
+Table refresh_tokens {
+  id uuid [pk]
+  session_id uuid [not null]
+  token_hash text [not null, unique]
+  created_at timestamptz [not null, default: `now()`]
+  expires_at timestamptz [not null]
+  used_at timestamptz
+
+  indexes {
+    session_id
+  }
+}
+
+Table roadmaps {
+  id uuid [pk]
+  user_id uuid [not null]
+  title text [not null]
+  description text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id
+  }
+}
+
+Enum learning_status {
+  not_started
+  in_progress
+  completed
+  already_known
+  skipped
+}
+
+Table topics {
+  id uuid [pk]
+  roadmap_id uuid [not null]
+  parent_id uuid
+  title text [not null]
+  description text
+  status learning_status
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    roadmap_id
+    parent_id
+  }
+}
+
+Table dependencies {
+  prerequisite_id uuid [not null]
+  dependent_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (prerequisite_id, dependent_id) [pk]
+    dependent_id
+  }
+}
+
+Table notes {
+  topic_id uuid [pk, not null]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table learning_resources {
+  id uuid [pk]
+  topic_id uuid [not null]
+  title text [not null]
+  url text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    topic_id
+  }
+}
+
+
+// Authentication relationships
+
+Ref: auth_sessions.user_id ?> users.id [delete: cascade]
+
+Ref: refresh_tokens.session_id ?> auth_sessions.id [delete: cascade]
+
+
+// Learning relationships
+
+Ref: roadmaps.user_id ?> users.id [delete: cascade]
+
+Ref: topics.roadmap_id ?> roadmaps.id [delete: cascade]
+
+Ref: topics.parent_id ?>? topics.id [delete: cascade]
+
+
+// Dependency relationships
+
+Ref: dependencies.prerequisite_id ?> topics.id [delete: cascade]
+
+Ref: dependencies.dependent_id ?> topics.id [delete: cascade]
+
+
+// Workspace relationships
+
+Ref: topics.id -? notes.topic_id [delete: cascade]
+
+Ref: learning_resources.topic_id ?> topics.id [delete: cascade]
