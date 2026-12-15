@@ -1,0 +1,151 @@
+# Database Design
+
+## 1. Overview
+
+The Roadmap Platform uses PostgreSQL as its primary relational database. Database access is implemented using pgx, while schema changes are managed through version-controlled Goose migrations.
+
+The database is designed to maintain data integrity, minimize redundant data, and support hierarchical topics and directed acyclic dependency graphs.
+
+## 2. Database Conventions
+
+| Convention         | Selection                                                           |
+| ------------------ | ------------------------------------------------------------------- |
+| Primary keys       | UUID, except where composite or shared primary keys are appropriate |
+| Table naming       | Plural, snake_case                                                  |
+| Column naming      | snake_case                                                          |
+| Timestamps         | TIMESTAMPTZ                                                         |
+| Deletion strategy  | Hard deletion with cascading foreign keys                           |
+| Schema migration   | Goose                                                               |
+| Derived attributes | Calculated dynamically                                              |
+
+The application is responsible for maintaining `updated_at` timestamps when records are modified.
+
+## 3. Database Tables
+
+| Table              | Responsibility                             |
+| ------------------ | ------------------------------------------ |
+| users              | User accounts and Google identities        |
+| auth_sessions      | Authentication session management          |
+| refresh_tokens     | Refresh token storage and rotation history |
+| roadmaps           | User-owned learning roadmaps               |
+| topics             | Hierarchical topics and learning statuses  |
+| dependencies       | Directed prerequisite relationships        |
+| notes              | Topic-specific notes                       |
+| learning_resources | Topic-specific learning resource links     |
+
+## 4. Data Integrity Constraints
+
+### 4.1 Authentication
+
+- Google subject identifiers must be unique.
+- Each authentication session belongs to exactly one user.
+- Each refresh token belongs to exactly one authentication session.
+- Refresh tokens are stored as hashes rather than plaintext.
+- Consumed refresh tokens are retained as needed for reuse detection.
+- JWT access tokens are not individually stored in the database.
+
+### 4.2 Roadmaps
+
+- Each roadmap belongs to exactly one user.
+- Roadmap titles must not be empty.
+- Deleting a roadmap removes its associated topics and learning data.
+
+### 4.3 Topic Hierarchy
+
+- Each topic belongs to exactly one roadmap.
+- A topic may have zero or one parent.
+- A parent and its children must belong to the same roadmap.
+- The maximum topic hierarchy depth is three levels, excluding the roadmap.
+- A topic cannot reference itself as its parent.
+- Circular parent relationships are prohibited.
+- Deleting a topic removes all its descendants and associated data.
+
+The hierarchy is represented using a self-referencing foreign key on `parent_id`.
+
+### 4.4 Knowledge Dependencies
+
+- Each dependency connects one prerequisite topic to one dependent topic.
+- Both topics must belong to the same roadmap.
+- Dependencies may only connect sibling topics, including top-level topics.
+- Duplicate dependencies are prohibited.
+- Self-dependencies are prohibited.
+- Directed cycles are prohibited.
+
+The combination of `prerequisite_id` and `dependent_id` forms a composite primary key.
+
+Foreign keys and SQL constraints enforce basic integrity, while the application performs graph validation and cycle detection.
+
+### 4.5 Topic Workspace
+
+- Each topic may have zero or one note.
+- Each topic may contain multiple learning resources.
+- Learning resource titles must not be empty.
+- Resource URLs must use HTTP or HTTPS.
+
+## 5. Learning Progress
+
+Learning statuses are stored only for leaf topics.
+
+Supported statuses are:
+
+- Not Started
+- In Progress
+- Completed
+- Already Known
+- Skipped
+
+Parent topic progress and roadmap progress are derived from descendant leaf topics.
+
+Completed and Already Known topics contribute to progress completion. Skipped topics satisfy prerequisite requirements but do not contribute to completion.
+
+Progress percentages, topic depth, and topic availability are calculated dynamically rather than stored as redundant database attributes.
+
+## 6. Indexing Strategy
+
+Indexes support common database operations, including:
+
+| Table              | Indexed columns                               |
+| ------------------ | --------------------------------------------- |
+| users              | google_sub (unique)                           |
+| auth_sessions      | user_id                                       |
+| refresh_tokens     | session_id, token_hash (unique)               |
+| roadmaps           | user_id                                       |
+| topics             | roadmap_id, parent_id                         |
+| dependencies       | (prerequisite_id, dependent_id), dependent_id |
+| learning_resources | topic_id                                      |
+
+Primary keys and unique constraints provide additional indexes automatically.
+
+Further indexes may be introduced based on measured query performance.
+
+## 7. Transaction Management
+
+Database transactions are used for operations requiring atomicity, including:
+
+- User registration and initial authentication session creation.
+- Refresh token rotation.
+- Topic creation and deletion.
+- Dependency creation and validation.
+- Topic hierarchy and learning status transitions.
+
+Concurrent graph and hierarchy modifications must not violate business invariants.
+
+The proposed approach is to serialize relevant mutations within the same roadmap using transaction-level locking. Refresh token rotation must also prevent concurrent consumption of the same token.
+
+## 8. Schema Migration
+
+Goose manages incremental database schema changes using version-controlled SQL migration files.
+
+Migration files are stored in:
+
+`backend/migrations/`
+
+The same migration history is used across development, testing, and production environments.
+
+## 9. Entity Relationship Diagram
+
+The database ERD is available at:
+
+[Database ERD](diagrams/database-erd.dbml)
+
+The ERD defines the initial physical database structure. Additional constraints and transaction mechanisms will be implemented through SQL migrations and application logic.
