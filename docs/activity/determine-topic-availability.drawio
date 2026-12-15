@@ -1,0 +1,83 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="หน้า-1" id="gmosWh6eQfeJuFTTK7UN">
+    <mxGraphModel dx="2088" dy="1107" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="10000" pageHeight="10000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-1" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-2" parent="1" style="shape=ellipse;html=1;fillColor=strokeColor;strokeWidth=2;verticalLabelPosition=bottom;verticalAlignment=top;perimeter=ellipsePerimeter;labelPerimeter=1;" value="" vertex="1">
+          <mxGeometry height="40" width="40" x="670" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-3" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="Select topic to evaluate" vertex="1">
+          <mxGeometry height="60" width="120" x="630" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-5" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-34" value=" ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;div&gt;Retrieve to pic and&lt;/div&gt;&lt;div&gt;its ancestor topics&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="120" x="630" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-7" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-27">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="690" y="850" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-8" connectable="0" parent="G-BuoIbkuUJz3daDIHyz-7" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="Yes" vertex="1">
+          <mxGeometry relative="1" x="-0.96" y="1" as="geometry">
+            <mxPoint x="-1" y="48" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-9" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-32">
+          <mxGeometry relative="1" x="-0.3093" as="geometry">
+            <mxPoint x="1160" y="940" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-10" connectable="0" parent="G-BuoIbkuUJz3daDIHyz-9" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="No" vertex="1">
+          <mxGeometry relative="1" x="-0.3814" y="-1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-11" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;" value="&lt;div&gt;All prerequisites&lt;/div&gt;&lt;div&gt;satisfied?&lt;/div&gt;" vertex="1">
+          <mxGeometry height="80" width="170" x="605" y="730" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-26" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-28">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="685" y="1060" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;div&gt;Return Available&lt;/div&gt;&lt;div&gt;No unmet prerequisite&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="180" x="600" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-28" parent="1" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#ff0000;" value=" " vertex="1">
+          <mxGeometry height="30" width="30" x="675" y="1090" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-31" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-33" value=" ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-32" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;div&gt;Return Blocked&lt;/div&gt;&lt;div&gt;Include unmet prerequisites&amp;nbsp;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="180" x="855" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-33" parent="1" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#ff0000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="930" y="1090" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-35" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-34" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-34" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;div&gt;Collect prerequisites of&lt;/div&gt;&lt;div&gt;topic and its ancestors&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="190" x="595" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-37" edge="1" parent="1" source="G-BuoIbkuUJz3daDIHyz-36" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="G-BuoIbkuUJz3daDIHyz-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G-BuoIbkuUJz3daDIHyz-36" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="&lt;div&gt;Evaluate satisfaction of&lt;/div&gt;&lt;div&gt;each prerequisite&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="190" x="595" y="550" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
