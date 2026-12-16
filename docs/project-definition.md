@@ -59,7 +59,7 @@ In the long term, the platform aims to provide a discovery space where users can
 
 - **Roadmap Management:** Users can create, edit, and delete personalized learning roadmaps by defining knowledge topics as nodes and prerequisite relationships as directed edges. Users may use external AI tools to assist in planning their roadmaps without direct AI integration.
 
-- **Topic and Subtopic Management:** Users can break down complex topics into smaller subtopics. Each topic has its own dedicated page where users can write notes, organize subtopics, and attach relevant learning resources.
+- **Topic and Subtopic Management:** Users can break down complex topics into smaller subtopics. Each topic has its own dedicated page where users can write notes, organize subtopics, and attach relevant learning resources. Users can reorganize topics by moving them to a different parent.
 
 - **Progress Tracking:** Users can mark topics and subtopics as completed and track their overall progress based on the proportion of completed learning topics.
 

@@ -14,6 +14,7 @@
 - **NFR-SEC-04:** Sensitive credentials and secrets shall not be exposed in source code or application logs.
 - **NFR-SEC-05:** User inputs shall be validated on the backend.
 - **NFR-SEC-06:** The system shall protect against common web security vulnerabilities, including SQL injection, cross-site scripting, and cross-site request forgery where applicable.
+- **NFR-SEC-07:** User-authored Markdown shall be rendered without raw HTML, sanitized with an allow-list, and restricted to `http`, `https`, and `mailto` links. External links shall open with `rel="noopener noreferrer"`, and invalid LaTeX shall render as plain text.
 
 ## 3. Reliability and Data Integrity
 
@@ -28,8 +29,9 @@
 - **NFR-USA-01:** Users shall receive clear feedback when an operation succeeds or fails.
 - **NFR-USA-02:** Destructive operations shall require user confirmation.
 - **NFR-USA-03:** Loading, empty, and error states shall be clearly communicated.
-- **NFR-USA-04:** Learning statuses and topic availability shall be distinguishable without relying solely on color.
+- **NFR-USA-04:** Learning statuses and topic availability shall be distinguishable without relying solely on color. Each learning status shall use a distinct icon shape together with a text label.
 - **NFR-USA-05:** Essential functionality shall be accessible through keyboard navigation.
+- **NFR-USA-06:** Both Light and Dark themes shall meet WCAG 2.1 AA contrast: at least 4.5:1 for text, and at least 3:1 for status icons, input borders, and focus indicators.
 
 ## 5. Maintainability
 
@@ -42,7 +44,7 @@
 ## 6. Testability
 
 - **NFR-TEST-01:** Core business logic shall be independently testable through automated unit tests.
-- **NFR-TEST-02:** Dependency validation, cycle detection, progress calculation, and topic availability shall have automated tests.
+- **NFR-TEST-02:** Dependency validation, cycle detection, progress calculation, topic availability, and topic-move validation (depth, cycles, dependencies, and leaf/parent transitions) shall have automated tests.
 - **NFR-TEST-03:** Authentication, authorization, and database operations shall be covered by integration tests for critical scenarios.
 - **NFR-TEST-04:** Automated tests shall be repeatable and shall not depend on production user data.
 

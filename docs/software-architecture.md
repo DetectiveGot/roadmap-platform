@@ -10,20 +10,21 @@ The backend follows a Modular Monolith structure with lightweight Hexagonal Arch
 
 ## 2. Technology Stack
 
-| Component | Technology |
-|---|---|
-| Frontend | Next.js, TypeScript |
-| Backend | Go |
-| HTTP Framework | Fiber |
-| API | REST |
-| Database | PostgreSQL |
-| Database Driver | pgx |
-| Database Migration | Goose |
-| Identity Provider | Google OpenID Connect |
-| Application Authentication | JWT |
-| Containerization | Docker, Docker Compose |
-| Version Control | Git, GitHub |
-| CI/CD | GitHub Actions |
+| Component                  | Technology                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| Frontend                   | Next.js, TypeScript                                                           |
+| Notes Rendering (frontend) | react-markdown, remark-gfm, remark-math, rehype-katex, KaTeX, rehype-sanitize |
+| Backend                    | Go                                                                            |
+| HTTP Framework             | Fiber                                                                         |
+| API                        | REST                                                                          |
+| Database                   | PostgreSQL                                                                    |
+| Database Driver            | pgx                                                                           |
+| Database Migration         | Goose                                                                         |
+| Identity Provider          | Google OpenID Connect                                                         |
+| Application Authentication | JWT                                                                           |
+| Containerization           | Docker, Docker Compose                                                        |
+| Version Control            | Git, GitHub                                                                   |
+| CI/CD                      | GitHub Actions                                                                |
 
 ## 3. Architectural Patterns
 
@@ -177,6 +178,6 @@ These technologies may be introduced in future iterations when justified by func
 
 The software architecture diagram is available at:
 
-[Software Architecture Diagram](diagrams/software-architecture.drawio)
+[Software Architecture Diagram](software-architecture.drawio)
 
 The diagram represents runtime interactions between system components rather than source-code dependency directions.

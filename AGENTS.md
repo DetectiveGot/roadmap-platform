@@ -27,7 +27,7 @@ Read the relevant project documentation before performing any task.
 | `docs/activity/`                      | Business processes and workflows                      |
 | `docs/sequence/`                      | System interactions                                   |
 | `docs/functional-requirements.md`     | MVP functional requirements and business rules        |
-| `docs/ui-ux/design-brief.md`          | UI/UX requirements, design direction, and constraints |
+| `docs/ux-ui/design-brief.md`          | UI/UX requirements, design direction, and constraints |
 
 Functional requirements and acceptance criteria are maintained in the Roadmap-Dev Jira project (KAN).
 
@@ -47,6 +47,7 @@ Do not silently override documented requirements.
 - Containerization: Docker, Docker Compose
 - Version control: Git, GitHub
 - CI/CD: GitHub Actions
+- Notes rendering (frontend, approved 2026-12-16): react-markdown, remark-gfm, remark-math, rehype-katex, KaTeX, rehype-sanitize
 
 Do not introduce additional frameworks, infrastructure, or major dependencies without justification and approval.
 

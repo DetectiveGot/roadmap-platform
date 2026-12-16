@@ -53,7 +53,7 @@ The proposed application structure consists of:
 
 ### 5.2 Home
 
-- Personal roadmap collection.
+- Personal roadmap collection, ordered by most recent activity.
 - Roadmap titles, descriptions, and progress.
 - Roadmap creation, editing, and deletion.
 - Navigation to individual roadmap workspaces.
@@ -75,12 +75,13 @@ Every topic, including parent topics, has its own workspace containing:
 - Learning status or derived progress.
 - Subtopics.
 - Prerequisites and unmet prerequisites.
-- Personal notes.
+- Personal notes in Markdown, with Write and Preview modes and LaTeX support.
 - Learning resources.
 
 ### 5.5 Account Controls
 
 - Current user information.
+- Theme selection: Light, Dark, or System.
 - Logout.
 
 A dedicated account settings page is not required unless justified by the MVP requirements.
@@ -97,6 +98,10 @@ The topic explorer should support:
 - Learning status indicators.
 - Topic availability indicators.
 - Convenient topic creation, editing, and deletion.
+- Moving topics to a new parent by drag and drop, with a "Move to…" alternative for keyboard and mobile users. Dropping a topic on its current parent does nothing. Moves are confirmed rather than undone; do not offer Undo unless the original state, including learning statuses, can be fully restored.
+- Hiding and reopening the explorer on desktop (Ctrl/⌘ + B), and a bottom sheet on mobile.
+
+The global navigation bar shows only the product logo (link to Home) and the account menu. The topic hierarchy breadcrumb appears inside the topic page.
 
 Selecting any topic opens its corresponding workspace.
 
@@ -107,7 +112,8 @@ The design should adopt the navigation principles of a file explorer without dir
 - Only leaf topics have manually editable learning statuses.
 - Parent topic progress is calculated from descendant leaf topics.
 - Completed and Already Known topics contribute to progress.
-- Skipped topics satisfy prerequisites but do not contribute to progress.
+- Skipped topics satisfy prerequisites but do not contribute to progress, and they remain in the progress total.
+- Topics with dependencies cannot change parent until those dependencies are removed.
 - Blocked topics remain accessible.
 - Dependencies may only connect sibling topics.
 - Invalid dependencies, including circular relationships, must be rejected.
@@ -136,7 +142,15 @@ Potential design references include Linear, Notion, GitHub, and VS Code.
 
 Avoid directly copying these products, excessive decoration, unnecessary gradients, oversized dashboard cards, and generic template-based layouts.
 
-The final product name, logo, color palette, typography, and visual identity remain undecided.
+The MVP uses a provisional visual identity, approved on 2026-12-16 and recorded in Figma:
+
+- A dark app background with rounded panels for the explorer and the workspace.
+- Filled buttons without borders: a green primary button and grey secondary buttons.
+- One orange brand accent for the logo and progress bars.
+- Learning statuses use distinct icon shapes; Completed is green and In Progress is orange.
+- Light, Dark, and System themes.
+
+The colours and button style are inspired by LeetCode; its name, logo, and trademarks must not be used. The final product name, logo, and visual identity will be revisited after the MVP.
 
 ## 9. Interface States
 

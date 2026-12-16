@@ -22,6 +22,13 @@ The platform enables users to organize, manage, and track their self-directed le
 - Logout invalidates the corresponding application authentication session.
 - Logging out does not sign the user out of their Google account.
 
+### FR-23: Theme Selection
+
+- Users can choose a Light, Dark, or System theme from the account menu.
+- System follows the operating system's colour-scheme preference and updates when it changes.
+- The choice is stored locally on the device and applied before the first page render.
+- Theme selection does not require a server request and is not synchronized between devices.
+
 ### FR-03: Access Control
 
 - Personal roadmaps and associated learning data are accessible only to their owners.
@@ -39,7 +46,9 @@ The platform enables users to organize, manage, and track their self-directed le
 ### FR-05: View Roadmaps
 
 - Users can view their personal roadmaps.
-- Each roadmap displays its title and learning progress.
+- Each roadmap displays its title, description, learning progress, and time of last activity.
+- Roadmaps are listed by most recent activity, newest first. No other sort order is provided in the MVP.
+- Activity includes any change to the roadmap or its learning data: editing the roadmap; creating, editing, moving, or deleting a topic; adding or removing a dependency; changing a learning status; and creating, editing, or deleting a note or learning resource.
 - Users can select a roadmap to access its workspace.
 
 ### FR-06: Edit and Delete Roadmap
@@ -69,7 +78,22 @@ The platform enables users to organize, manage, and track their self-directed le
 - Users can update topic titles and descriptions.
 - Deleting a topic removes its descendants, associated notes, resources, and dependency relationships.
 - Deletion requires confirmation.
-- Moving topics between parents is outside MVP scope.
+
+### FR-22: Move Topic
+
+- Users can move a topic to a different parent topic, or to the top level, within the same roadmap.
+- Moving a topic to its current parent is a no-op: nothing changes and no activity is recorded.
+- Desktop users can move topics by drag and drop in the topic explorer. A "Move to…" action provides the same operation for keyboard and mobile users.
+- A move keeps the topic's descendants, notes, learning resources, and learning statuses.
+- A move is rejected when:
+  - the resulting hierarchy would exceed three levels, including the depth of the moved subtree;
+  - the destination is the topic itself or one of its descendants;
+  - the moved topic has any dependency, as prerequisite or as dependent. Users must remove those dependencies first.
+- Topics keep creation-date ordering. A moved topic appears among its new siblings according to its creation date.
+- If the destination is a leaf topic, its learning status is removed and its progress becomes derived. The interface asks for confirmation first.
+- If the former parent has no remaining subtopics, it becomes a leaf topic with the status Not Started.
+- A move is atomic. Progress and availability are recalculated for all affected topics and the roadmap.
+- The interface does not offer Undo for a move unless the original state can be fully restored, including any learning status that the move removed or reset. In the MVP, moves are confirmed instead of undone.
 
 ## 5. Knowledge Dependencies
 
@@ -109,6 +133,8 @@ Only leaf topics support manually editable learning statuses.
 
 Parent topic progress is derived from descendant leaf topics.
 
+When a parent topic loses its last subtopic, through deletion or a move, it becomes a leaf topic with the status Not Started. When a leaf topic receives its first subtopic, its learning status is removed and its progress becomes derived.
+
 ### FR-14: View Topic Progress
 
 - Users can view individual topic progress.
@@ -129,6 +155,7 @@ Progress = Completed or Already Known leaf topics
 - All leaf topics have equal weight.
 - Parent topics are not counted separately.
 - Empty roadmaps have zero progress.
+- Skipped leaf topics remain in the total. A roadmap that contains skipped topics therefore cannot reach 100%.
 - Progress is recalculated when relevant learning statuses or topic structures change.
 
 ## 7. Roadmap Navigation
@@ -154,6 +181,9 @@ Progress = Completed or Already Known leaf topics
 - The interface follows a file explorer-style navigation pattern.
 - Learning status, progress, and availability indicators are displayed.
 - Users can navigate directly to any topic workspace.
+- On desktop, users can hide and reopen the topic explorer with a button or the Ctrl/⌘ + B shortcut. The shortcut is ignored while the user is typing in a text field or editing notes.
+- Hiding the explorer keeps the selected topic and the expanded branches. Its visibility is remembered on the device.
+- On mobile, the topic explorer opens as a bottom sheet.
 
 ## 8. Topic Workspace
 
@@ -171,6 +201,10 @@ Every topic, regardless of hierarchy level, has a dedicated workspace containing
 ### FR-20: Manage Notes
 
 - Each topic may have one independent note document.
+- Notes are written in Markdown, with a Write mode (plain-text source) and a Preview mode (rendered output).
+- Supported syntax: headings, ordered and unordered lists, tables, links, inline code and code blocks, and LaTeX math (`$…$` inline, `$$…$$` block).
+- Notes are saved automatically while the user writes.
+- Rich-text (WYSIWYG) editing, embedded HTML, and file or image uploads in notes are not supported.
 - Users can create, view, edit, and delete notes.
 - Notes belong exclusively to their associated topic.
 
@@ -195,6 +229,7 @@ The following features are excluded from the MVP:
 - Calendars and learning schedules
 - Cross-roadmap knowledge and progress synchronization
 - Learning resource file uploads
+- Rich-text note editing and image uploads in notes
 
 ## 10. Requirements Management
 

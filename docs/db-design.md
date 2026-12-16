@@ -20,6 +20,8 @@ The database is designed to maintain data integrity, minimize redundant data, an
 
 The application is responsible for maintaining `updated_at` timestamps when records are modified.
 
+`roadmaps.updated_at` records the most recent activity in the roadmap. It is updated in the same transaction as any change to the roadmap or to its topics, dependencies, learning statuses, notes, or learning resources. The Home page lists roadmaps by this value, newest first.
+
 ## 3. Database Tables
 
 | Table              | Responsibility                             |
@@ -59,6 +61,8 @@ The application is responsible for maintaining `updated_at` timestamps when reco
 - A topic cannot reference itself as its parent.
 - Circular parent relationships are prohibited.
 - Deleting a topic removes all its descendants and associated data.
+- A topic may be moved to another parent, or to the top level, within the same roadmap. The move must not exceed the maximum depth (including the moved subtree) or create a cycle, and it is rejected while the topic has any dependency. Moving a topic to its current parent is a no-op and does not update any timestamp.
+- When a parent loses its last child, through deletion or a move, it becomes a leaf topic with the status Not Started. When a leaf topic receives its first child, its learning status is removed.
 
 The hierarchy is represented using a self-referencing foreign key on `parent_id`.
 
@@ -116,6 +120,8 @@ Indexes support common database operations, including:
 
 Primary keys and unique constraints provide additional indexes automatically.
 
+An index on `roadmaps (user_id, updated_at DESC)` may be added if Home listing performance requires it.
+
 Further indexes may be introduced based on measured query performance.
 
 ## 7. Transaction Management
@@ -127,6 +133,8 @@ Database transactions are used for operations requiring atomicity, including:
 - Topic creation and deletion.
 - Dependency creation and validation.
 - Topic hierarchy and learning status transitions.
+- Topic moves, including leaf/parent transitions and recalculation of affected progress. A move acquires the roadmap-level lock before validating depth, cycles and dependencies, so that concurrent moves, topic creation, deletion and dependency changes in the same roadmap cannot invalidate the checks.
+- Updating the roadmap's activity timestamp together with every change to its learning data.
 
 Concurrent graph and hierarchy modifications must not violate business invariants.
 
@@ -146,6 +154,6 @@ The same migration history is used across development, testing, and production e
 
 The database ERD is available at:
 
-[Database ERD](diagrams/database-erd.dbml)
+[Database ERD](db-erd.dbml)
 
 The ERD defines the initial physical database structure. Additional constraints and transaction mechanisms will be implemented through SQL migrations and application logic.

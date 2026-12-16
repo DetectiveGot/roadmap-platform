@@ -3,66 +3,68 @@
 openapi: 3.1.0
 info:
   title: Roadmap Platform API
-  description: REST API for self-directed learning roadmap management. Initial MVP contract; authentication
+  description:
+    REST API for self-directed learning roadmap management. Initial MVP contract; authentication
     lifetimes and deployment-specific cookie settings remain to be finalized.
-  version: 0.1.0
+  version: 0.2.0
 servers:
-- url: http://localhost:8080/api/v1
-  description: Local development server
+  - url: http://localhost:8080/api/v1
+    description: Local development server
 tags:
-- name: Authentication
-- name: Roadmaps
-- name: Topics
-- name: Dependencies
-- name: Progress and Navigation
-- name: Notes
-- name: Learning Resources
+  - name: Authentication
+  - name: Roadmaps
+  - name: Topics
+  - name: Dependencies
+  - name: Progress and Navigation
+  - name: Notes
+  - name: Learning Resources
 security:
-- bearerAuth: []
+  - bearerAuth: []
 paths:
   /auth/google:
     get:
       tags:
-      - Authentication
+        - Authentication
       summary: Initiate Google authentication
       operationId: beginGoogleAuth
       description: Initiates the authorization code flow and prepares state and nonce for callback validation.
       security: []
       responses:
-        '302':
+        "302":
           description: Redirect.
           headers:
             Location:
               description: Redirect destination. No application tokens in the URL.
               schema:
                 type: string
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/google/callback:
     get:
       tags:
-      - Authentication
+        - Authentication
       summary: Handle Google authentication callback
       operationId: googleAuthCallback
-      description: Validate the callback state, exchange the authorization code, verify Google identity,
+      description:
+        Validate the callback state, exchange the authorization code, verify Google identity,
         find or create the user, create an application session, set the refresh cookie and redirect. A
         provider error or invalid callback must not authenticate the user.
       security: []
       parameters:
-      - name: code
-        in: query
-        schema:
-          type: string
-      - name: state
-        in: query
-        schema:
-          type: string
-      - name: error
-        in: query
-        schema:
-          type: string
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
       responses:
-        '302':
+        "302":
           description: Redirect.
           headers:
             Location:
@@ -70,32 +72,35 @@ paths:
               schema:
                 type: string
             Set-Cookie:
-              description: Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
+              description:
+                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
                 cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
                 to be finalized.
               schema:
                 type: string
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/refresh:
     post:
       tags:
-      - Authentication
+        - Authentication
       summary: Refresh access token and rotate refresh token
       operationId: refreshTokens
-      description: Consumes the current refresh token, issues a new access JWT and rotates the refresh
+      description:
+        Consumes the current refresh token, issues a new access JWT and rotates the refresh
         cookie. Reject invalid, expired, reused or revoked credentials. Protect this cookie-authenticated
         endpoint against CSRF.
       security:
-      - refreshCookie: []
+        - refreshCookie: []
       responses:
-        '200':
+        "200":
           description: Success.
           headers:
             Set-Cookie:
-              description: Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
+              description:
+                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
                 cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
                 to be finalized.
               schema:
@@ -103,75 +108,80 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/logout:
     post:
       tags:
-      - Authentication
+        - Authentication
       summary: Revoke current authentication session
       operationId: logout
-      description: Revoke the session and its refresh credentials; clear the refresh cookie. Client discards
+      description:
+        Revoke the session and its refresh credentials; clear the refresh cookie. Client discards
         the access JWT. Immediate access-token revocation enforcement is pending detailed authentication
         design. Protect this cookie-authenticated endpoint against CSRF.
       security:
-      - refreshCookie: []
+        - refreshCookie: []
       responses:
-        '204':
+        "204":
           description: Success. No response body.
           headers:
             Set-Cookie:
-              description: Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
+              description:
+                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
                 cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
                 to be finalized.
               schema:
                 type: string
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/me:
     get:
       tags:
-      - Authentication
+        - Authentication
       summary: Get current authenticated user
       operationId: getMe
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps:
     get:
       tags:
-      - Roadmaps
+        - Roadmaps
       summary: List user roadmaps
       operationId: listRoadmaps
+      description:
+        Returns the authenticated user's roadmaps ordered by `updated_at` (most recent activity),
+        newest first.
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Roadmap'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                  $ref: "#/components/schemas/Roadmap"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags:
-      - Roadmaps
+        - Roadmaps
       summary: Create a roadmap
       operationId: createRoadmap
       requestBody:
@@ -179,44 +189,44 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RoadmapCreate'
+              $ref: "#/components/schemas/RoadmapCreate"
       responses:
-        '201':
+        "201":
           description: Created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Roadmap'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Roadmap"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
+      - $ref: "#/components/parameters/roadmap_id"
     get:
       tags:
-      - Roadmaps
+        - Roadmaps
       summary: Retrieve a roadmap
       operationId: getRoadmap
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Roadmap'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Roadmap"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     patch:
       tags:
-      - Roadmaps
+        - Roadmaps
       summary: Update a roadmap
       operationId: updateRoadmap
       requestBody:
@@ -224,231 +234,274 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RoadmapUpdate'
+              $ref: "#/components/schemas/RoadmapUpdate"
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Roadmap'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Roadmap"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     delete:
       tags:
-      - Roadmaps
+        - Roadmaps
       summary: Delete a roadmap
       operationId: deleteRoadmap
       description: Permanently removes the roadmap and its associated learning data.
       responses:
-        '204':
+        "204":
           description: Success. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/topics:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
+      - $ref: "#/components/parameters/roadmap_id"
     get:
       tags:
-      - Topics
+        - Topics
       summary: Retrieve all topics in a roadmap
       operationId: listTopics
       description: Returns a flat array with parent_id references for constructing the topic tree.
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Topic'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                  $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags:
-      - Topics
+        - Topics
       summary: Create a topic or subtopic
       operationId: createTopic
-      description: Omitted or null parent_id creates a top-level topic. Validate ownership, same-roadmap
+      description:
+        Omitted or null parent_id creates a top-level topic. Validate ownership, same-roadmap
         parent and maximum depth. New leaf status is not_started.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TopicCreate'
+              $ref: "#/components/schemas/TopicCreate"
       responses:
-        '201':
+        "201":
           description: Created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Topic'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     get:
       tags:
-      - Topics
+        - Topics
       summary: Retrieve a topic
       operationId: getTopic
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Topic'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     patch:
       tags:
-      - Topics
+        - Topics
       summary: Update a topic
       operationId: updateTopic
-      description: Changing the parent or learning status is not supported by this operation.
+      description:
+        Changing the parent is done with moveTopic; changing the learning status is done with
+        updateLearningStatus.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TopicUpdate'
+              $ref: "#/components/schemas/TopicUpdate"
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Topic'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     delete:
       tags:
-      - Topics
+        - Topics
       summary: Delete a topic and its descendants
       operationId: deleteTopic
       responses:
-        '204':
+        "204":
           description: Success. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}/move:
+    parameters:
+      - $ref: "#/components/parameters/topic_id"
+    post:
+      tags:
+        - Topics
+      summary: Move a topic to another parent or to the top level
+      operationId: moveTopic
+      description:
+        Moves the topic and its subtree within the same roadmap. Descendants, notes, learning
+        resources and learning statuses are kept. If the destination is a leaf topic, its learning status
+        is removed. If the former parent has no remaining children, it becomes a leaf topic with status
+        not_started. Moving a topic to its current parent is a no-op that returns the unchanged topic.
+        The operation is atomic and serialized with other hierarchy and dependency changes in the same
+        roadmap (roadmap-level lock); progress and availability are recalculated. 409 error codes are
+        HIERARCHY_DEPTH_EXCEEDED, HIERARCHY_CYCLE, TOPIC_HAS_DEPENDENCIES and ROADMAP_MISMATCH.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopicMove"
+      responses:
+        "200":
+          description: Success. Returns the moved topic, or the unchanged topic for a no-op move.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/dependencies:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
+      - $ref: "#/components/parameters/roadmap_id"
     get:
       tags:
-      - Dependencies
+        - Dependencies
       summary: Retrieve all dependencies in a roadmap
       operationId: listDependencies
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Dependency'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                  $ref: "#/components/schemas/Dependency"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags:
-      - Dependencies
+        - Dependencies
       summary: Create a prerequisite relationship
       operationId: createDependency
-      description: Topics must exist in the same owned roadmap, be siblings, and form a distinct, non-duplicate
+      description:
+        Topics must exist in the same owned roadmap, be siblings, and form a distinct, non-duplicate
         edge that introduces no directed cycle.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DependencyCreate'
+              $ref: "#/components/schemas/DependencyCreate"
       responses:
-        '201':
+        "201":
           description: Created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Dependency'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Dependency"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/dependencies/{prerequisite_id}/{dependent_id}:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
-    - $ref: '#/components/parameters/prerequisite_id'
-    - $ref: '#/components/parameters/dependent_id'
+      - $ref: "#/components/parameters/roadmap_id"
+      - $ref: "#/components/parameters/prerequisite_id"
+      - $ref: "#/components/parameters/dependent_id"
     delete:
       tags:
-      - Dependencies
+        - Dependencies
       summary: Remove a prerequisite relationship
       operationId: deleteDependency
       responses:
-        '204':
+        "204":
           description: Success. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/status:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     patch:
       tags:
-      - Progress and Navigation
+        - Progress and Navigation
       summary: Update topic learning status
       operationId: updateLearningStatus
       description: Only leaf topics have manually editable learning status.
@@ -457,138 +510,140 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StatusUpdate'
+              $ref: "#/components/schemas/StatusUpdate"
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Topic'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/progress:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     get:
       tags:
-      - Progress and Navigation
+        - Progress and Navigation
       summary: Retrieve topic progress
       operationId: getTopicProgress
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Progress'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Progress"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/progress:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
+      - $ref: "#/components/parameters/roadmap_id"
     get:
       tags:
-      - Progress and Navigation
+        - Progress and Navigation
       summary: Retrieve overall roadmap progress
       operationId: getRoadmapProgress
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Progress'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Progress"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/availability:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     get:
       tags:
-      - Progress and Navigation
+        - Progress and Navigation
       summary: Retrieve topic availability and unmet prerequisites
       operationId: getTopicAvailability
-      description: Completed, already_known and skipped leaves satisfy prerequisites. A parent prerequisite
+      description:
+        Completed, already_known and skipped leaves satisfy prerequisites. A parent prerequisite
         is satisfied when all descendant leaves satisfy prerequisites. Blocked topics remain accessible.
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Availability'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Availability"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/available-topics:
     parameters:
-    - $ref: '#/components/parameters/roadmap_id'
+      - $ref: "#/components/parameters/roadmap_id"
     get:
       tags:
-      - Progress and Navigation
+        - Progress and Navigation
       summary: Retrieve available learning topics
       operationId: listAvailableTopics
-      description: Returns topics whose prerequisite requirements are satisfied. Whether to filter already-finished
+      description:
+        Returns topics whose prerequisite requirements are satisfied. Whether to filter already-finished
         topics in recommendations is pending UI design.
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Topic'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                  $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/note:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     get:
       tags:
-      - Notes
+        - Notes
       summary: Retrieve topic note
       operationId: getNote
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Note'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Note"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     put:
       tags:
-      - Notes
+        - Notes
       summary: Create or replace topic note
       operationId: putNote
       requestBody:
@@ -596,68 +651,68 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NoteWrite'
+              $ref: "#/components/schemas/NoteWrite"
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Note'
-        '201':
+                $ref: "#/components/schemas/Note"
+        "201":
           description: Note created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Note'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Note"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     delete:
       tags:
-      - Notes
+        - Notes
       summary: Delete topic note
       operationId: deleteNote
       responses:
-        '204':
+        "204":
           description: Success. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/resources:
     parameters:
-    - $ref: '#/components/parameters/topic_id'
+      - $ref: "#/components/parameters/topic_id"
     get:
       tags:
-      - Learning Resources
+        - Learning Resources
       summary: List topic learning resources
       operationId: listResources
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Resource'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                  $ref: "#/components/schemas/Resource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       tags:
-      - Learning Resources
+        - Learning Resources
       summary: Create a learning resource
       operationId: createResource
       requestBody:
@@ -665,46 +720,46 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResourceCreate'
+              $ref: "#/components/schemas/ResourceCreate"
       responses:
-        '201':
+        "201":
           description: Created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Resource'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Resource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /resources/{resource_id}:
     parameters:
-    - $ref: '#/components/parameters/resource_id'
+      - $ref: "#/components/parameters/resource_id"
     get:
       tags:
-      - Learning Resources
+        - Learning Resources
       summary: Retrieve a learning resource
       operationId: getResource
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Resource'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Resource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     patch:
       tags:
-      - Learning Resources
+        - Learning Resources
       summary: Update a learning resource
       operationId: updateResource
       requestBody:
@@ -712,36 +767,36 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResourceUpdate'
+              $ref: "#/components/schemas/ResourceUpdate"
       responses:
-        '200':
+        "200":
           description: Success.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Resource'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+                $ref: "#/components/schemas/Resource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
     delete:
       tags:
-      - Learning Resources
+        - Learning Resources
       summary: Delete a learning resource
       operationId: deleteResource
       responses:
-        '204':
+        "204":
           description: Success. No response body.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -807,11 +862,11 @@ components:
           type: string
           format: date-time
       required:
-      - id
-      - email
-      - name
-      - created_at
-      - updated_at
+        - id
+        - email
+        - name
+        - created_at
+        - updated_at
     TokenResponse:
       type: object
       properties:
@@ -825,9 +880,9 @@ components:
           minimum: 1
           description: Access token lifetime in seconds.
       required:
-      - access_token
-      - token_type
-      - expires_in
+        - access_token
+        - token_type
+        - expires_in
     Error:
       type: object
       properties:
@@ -836,16 +891,16 @@ components:
         message:
           type: string
       required:
-      - code
-      - message
+        - code
+        - message
     LearningStatus:
       type: string
       enum:
-      - not_started
-      - in_progress
-      - completed
-      - already_known
-      - skipped
+        - not_started
+        - in_progress
+        - completed
+        - already_known
+        - skipped
     Roadmap:
       type: object
       properties:
@@ -858,8 +913,8 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         progress:
           type: number
           minimum: 0
@@ -870,13 +925,16 @@ components:
         updated_at:
           type: string
           format: date-time
+          description:
+            Time of the most recent activity in this roadmap, including changes to its topics,
+            dependencies, learning statuses, notes and learning resources.
       required:
-      - id
-      - title
-      - description
-      - progress
-      - created_at
-      - updated_at
+        - id
+        - title
+        - description
+        - progress
+        - created_at
+        - updated_at
     RoadmapCreate:
       type: object
       properties:
@@ -886,10 +944,10 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
       required:
-      - title
+        - title
       additionalProperties: false
     RoadmapUpdate:
       type: object
@@ -900,8 +958,8 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
       minProperties: 1
       additionalProperties: false
     Topic:
@@ -915,8 +973,8 @@ components:
           format: uuid
         parent_id:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: uuid
         title:
           type: string
@@ -924,12 +982,12 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         status:
           anyOf:
-          - $ref: '#/components/schemas/LearningStatus'
-          - type: 'null'
+            - $ref: "#/components/schemas/LearningStatus"
+            - type: "null"
           description: Null for a non-leaf topic; parent progress is derived.
         progress:
           type: number
@@ -945,16 +1003,16 @@ components:
           type: string
           format: date-time
       required:
-      - id
-      - roadmap_id
-      - parent_id
-      - title
-      - description
-      - status
-      - progress
-      - available
-      - created_at
-      - updated_at
+        - id
+        - roadmap_id
+        - parent_id
+        - title
+        - description
+        - status
+        - progress
+        - available
+        - created_at
+        - updated_at
     TopicCreate:
       type: object
       properties:
@@ -964,15 +1022,15 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
         parent_id:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
           format: uuid
       required:
-      - title
+        - title
       additionalProperties: false
     TopicUpdate:
       type: object
@@ -983,9 +1041,21 @@ components:
           pattern: \S
         description:
           type:
-          - string
-          - 'null'
+            - string
+            - "null"
       minProperties: 1
+      additionalProperties: false
+    TopicMove:
+      type: object
+      properties:
+        parent_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: New parent topic in the same roadmap, or null to make the topic top-level.
+      required:
+        - parent_id
       additionalProperties: false
     DependencyCreate:
       type: object
@@ -997,8 +1067,8 @@ components:
           type: string
           format: uuid
       required:
-      - prerequisite_id
-      - dependent_id
+        - prerequisite_id
+        - dependent_id
       additionalProperties: false
     Dependency:
       type: object
@@ -1013,16 +1083,16 @@ components:
           type: string
           format: date-time
       required:
-      - prerequisite_id
-      - dependent_id
-      - created_at
+        - prerequisite_id
+        - dependent_id
+        - created_at
     StatusUpdate:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/LearningStatus'
+          $ref: "#/components/schemas/LearningStatus"
       required:
-      - status
+        - status
       additionalProperties: false
     Progress:
       type: object
@@ -1039,10 +1109,11 @@ components:
           minimum: 0
           maximum: 100
       required:
-      - total_leaf_topics
-      - completed_leaf_topics
-      - progress
-      description: Equal-weight leaf completion percentage; zero for an empty roadmap. Skipped leaves
+        - total_leaf_topics
+        - completed_leaf_topics
+        - progress
+      description:
+        Equal-weight leaf completion percentage; zero for an empty roadmap. Skipped leaves
         do not count as completed.
     UnmetPrerequisite:
       type: object
@@ -1056,13 +1127,13 @@ components:
           pattern: \S
         status:
           anyOf:
-          - $ref: '#/components/schemas/LearningStatus'
-          - type: 'null'
+            - $ref: "#/components/schemas/LearningStatus"
+            - type: "null"
           description: Null for a parent topic.
       required:
-      - id
-      - title
-      - status
+        - id
+        - title
+        - status
     Availability:
       type: object
       properties:
@@ -1071,10 +1142,10 @@ components:
         unmet_prerequisites:
           type: array
           items:
-            $ref: '#/components/schemas/UnmetPrerequisite'
+            $ref: "#/components/schemas/UnmetPrerequisite"
       required:
-      - available
-      - unmet_prerequisites
+        - available
+        - unmet_prerequisites
       description: Includes unmet direct and ancestor prerequisite requirements.
     Note:
       type: object
@@ -1084,6 +1155,9 @@ components:
           format: uuid
         content:
           type: string
+          description:
+            Markdown source (headings, lists, GFM tables, links, code, $…$ and $$…$$ math).
+            Stored as plain text; rendered and sanitized by the client.
         created_at:
           type: string
           format: date-time
@@ -1091,17 +1165,17 @@ components:
           type: string
           format: date-time
       required:
-      - topic_id
-      - content
-      - created_at
-      - updated_at
+        - topic_id
+        - content
+        - created_at
+        - updated_at
     NoteWrite:
       type: object
       properties:
         content:
           type: string
       required:
-      - content
+        - content
       additionalProperties: false
     Resource:
       type: object
@@ -1127,12 +1201,12 @@ components:
           type: string
           format: date-time
       required:
-      - id
-      - topic_id
-      - title
-      - url
-      - created_at
-      - updated_at
+        - id
+        - topic_id
+        - title
+        - url
+        - created_at
+        - updated_at
     ResourceCreate:
       type: object
       properties:
@@ -1145,8 +1219,8 @@ components:
           format: uri
           pattern: ^https?://
       required:
-      - title
-      - url
+        - title
+        - url
       additionalProperties: false
     ResourceUpdate:
       type: object
@@ -1167,7 +1241,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
           example:
             code: INVALID_REQUEST
             message: The request contains invalid fields.
@@ -1176,7 +1250,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
           example:
             code: UNAUTHORIZED
             message: Authentication is required or the credentials are invalid.
@@ -1185,7 +1259,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
           example:
             code: NOT_FOUND
             message: The requested resource was not found.
@@ -1194,7 +1268,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
           example:
             code: DEPENDENCY_CYCLE
             message: The dependency would introduce a directed cycle.
@@ -1203,7 +1277,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: "#/components/schemas/Error"
           example:
             code: INTERNAL_ERROR
             message: An unexpected error occurred.
