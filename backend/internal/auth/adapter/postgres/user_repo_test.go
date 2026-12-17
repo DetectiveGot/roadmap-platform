@@ -1,0 +1,186 @@
+package postgres
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/domain"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func setupTestDB(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is empty")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pool, err := database.Connect(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if pool.Config().ConnConfig.Database != "roadmap_test" {
+		t.Fatal("Integration tests must use roadmap_test")
+	}
+	return pool
+}
+
+func TestUserRepository_Create(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	user := domain.User{
+		GoogleSub: "test-" + rand.Text(),
+		Email:     "test@example.com",
+		Name:      "Test User",
+	}
+
+	t.Cleanup(func() {
+		_, err := pool.Exec(
+			context.Background(),
+			"DELETE FROM users WHERE google_sub = $1",
+			user.GoogleSub,
+		)
+		if err != nil {
+			t.Error(err)
+		}
+	})
+
+	createdUser, err := repo.Create(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if createdUser.ID == user.ID {
+		t.Error("Expected a generated user ID")
+	}
+
+	if createdUser.GoogleSub != user.GoogleSub {
+		t.Error("GoogleSub does not match")
+	}
+
+	if createdUser.Email != user.Email {
+		t.Error("Email does not match")
+	}
+
+	if createdUser.Name != user.Name {
+		t.Error("Name does not match")
+	}
+
+	if createdUser.CreatedAt.IsZero() {
+		t.Error("Expected CreatedAt to be populated")
+	}
+
+	if createdUser.UpdatedAt.IsZero() {
+		t.Error("Expected UpdatedAt to be populated")
+	}
+}
+
+func createTestUser(t *testing.T, repo *UserRepository) domain.User {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	user := domain.User{
+		GoogleSub: "test-" + rand.Text(),
+		Email:     "test@example.com",
+		Name:      "Test User",
+	}
+
+	t.Cleanup(func() {
+		_, err := repo.pool.Exec(
+			context.Background(),
+			"DELETE FROM users WHERE google_sub = $1",
+			user.GoogleSub,
+		)
+		if err != nil {
+			t.Error(err)
+		}
+	})
+
+	createdUser, err := repo.Create(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return createdUser
+}
+
+func TestUserRepository_FindByID(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+	user := createTestUser(t, repo)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	foundUser, err := repo.FindByID(ctx, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if foundUser.ID != user.ID {
+		t.Error("User ID doesn't match")
+	}
+}
+
+func TestUserRepository_FindByGoogleSub(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+	user := createTestUser(t, repo)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	foundUser, err := repo.FindByGoogleSub(ctx, user.GoogleSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if foundUser.ID != user.ID {
+		t.Error("User ID doesn't match")
+	}
+}
+
+func TestUserRepository_UserNotFound(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := repo.FindByGoogleSub(ctx, "nonexistent-"+rand.Text())
+
+	if !errors.Is(err, application.ErrUserNotFound) {
+		t.Errorf("Expected ErrUserNotFound, got %v", err)
+	}
+}
+
+func TestUserRepository_DuplicateGoogleSub(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+	user := createTestUser(t, repo)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := repo.Create(ctx, user)
+
+	if err == nil {
+		t.Error("Expected an error when creating a duplicate user")
+	}
+}
