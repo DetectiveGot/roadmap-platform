@@ -67,13 +67,20 @@ func (r *UserRepository) Create(
 	query := `
 		INSERT INTO users(google_sub, email, name)
 		VALUES ($1, $2, $3)
+		ON CONFLICT(google_sub) DO NOTHING
 		RETURNING id, google_sub, email, name, created_at, updated_at
 	`
-	return scanUser(r.pool.QueryRow(
+	createdUser, err := scanUser(r.pool.QueryRow(
 		ctx,
 		query,
 		user.GoogleSub,
 		user.Email,
 		user.Name,
 	))
+
+	if errors.Is(err, application.ErrUserNotFound) {
+		return domain.User{}, application.ErrUserAlreadyExists
+	}
+
+	return createdUser, err
 }

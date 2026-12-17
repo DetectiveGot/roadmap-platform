@@ -184,3 +184,80 @@ func TestUserRepository_DuplicateGoogleSub(t *testing.T) {
 		t.Error("Expected an error when creating a duplicate user")
 	}
 }
+
+func TestConcurrentRegistration(t *testing.T) {
+	pool := setupTestDB(t)
+	repo := NewUserRepository(pool)
+	service := application.NewService(repo)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	identity := application.GoogleIdentity{
+		GoogleSub: "test-" + rand.Text(),
+		Email:     "test@gmail.com",
+		Name:      "Test User",
+	}
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, err := pool.Exec(ctx,
+			"DELETE FROM users WHERE google_sub = $1",
+			identity.GoogleSub,
+		)
+		if err != nil {
+			t.Error(err)
+		}
+	})
+
+	type result struct {
+		user domain.User
+		err  error
+	}
+
+	start := make(chan struct{})
+	results := make(chan result, 2)
+
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+
+			user, err := service.FindOrCreateUser(ctx, identity)
+
+			results <- result{
+				user: user,
+				err:  err,
+			}
+		}()
+	}
+
+	close(start)
+
+	first := <-results
+	second := <-results
+
+	if first.err != nil || second.err != nil {
+		t.Fatalf("Registration failed: %v, %v", first.err, second.err)
+	}
+
+	if first.user.ID != second.user.ID {
+		t.Error("Both requests should return the same user ID")
+	}
+
+	var count int64
+
+	err := pool.QueryRow(ctx,
+		"SELECT COUNT(*) FROM users WHERE google_sub = $1",
+		identity.GoogleSub,
+	).Scan(&count)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if count != 1 {
+		t.Errorf("Expected exactly 1 user, got %d", count)
+	}
+}
