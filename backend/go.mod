@@ -3,11 +3,15 @@ module github.com/DetectiveGot/roadmap-platform/backend
 go 1.27.0
 
 require (
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/gofiber/fiber/v3 v3.8.0
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (
+	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
 	github.com/gofiber/schema v1.11.2 // indirect
 	github.com/gofiber/utils/v2 v2.6.6 // indirect
 	github.com/google/uuid v1.6.0 // indirect
