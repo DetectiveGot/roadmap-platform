@@ -45,3 +45,4 @@ func (s *Service) FindOrCreateUser(
 	}
 	return createdUser, err
 }
+

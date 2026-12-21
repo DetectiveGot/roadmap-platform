@@ -57,3 +57,12 @@ type RefreshTokenManager interface {
 	Generate() (rawToken, tokenHash string, err error)
 	Hash(rawToken string) string
 }
+
+type AuthSessionRepository interface {
+	CreateWithRefreshToken(
+		ctx context.Context,
+		userID uuid.UUID,
+		tokenHash string,
+		expiresAt time.Time,
+	) (domain.AuthSession, error)
+}
