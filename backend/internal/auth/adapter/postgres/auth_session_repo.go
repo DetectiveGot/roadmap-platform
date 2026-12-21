@@ -13,6 +13,14 @@ type AuthSessionRepository struct {
 	pool *pgxpool.Pool
 }
 
+func NewAuthSessionRepository(
+	pool *pgxpool.Pool,
+) *AuthSessionRepository {
+	return &AuthSessionRepository{
+		pool: pool,
+	}
+}
+
 func (r *AuthSessionRepository) CreateWithRefreshToken(
 	ctx context.Context,
 	userID uuid.UUID,
@@ -52,4 +60,36 @@ func (r *AuthSessionRepository) CreateWithRefreshToken(
 		return domain.AuthSession{}, err
 	}
 	return createdSession, nil
+}
+
+func (r *AuthSessionRepository) RevokeSession(
+	ctx context.Context,
+	sessionID uuid.UUID,
+) (domain.AuthSession, error) {
+	query := `
+		UPDATE auth_sessions a
+		SET revoked_at = COALESCE(a.revoked_at, now())
+		WHERE a.id=$1
+		RETURNING a.id, a.user_id, a.created_at, a.expires_at, a.revoked_at
+	`
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	defer tx.Rollback(ctx)
+	var authSession domain.AuthSession
+	err = tx.QueryRow(ctx, query, sessionID).Scan(
+		&authSession.ID,
+		&authSession.UserID,
+		&authSession.CreatedAt,
+		&authSession.ExpiresAt,
+		&authSession.RevokedAt,
+	)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return domain.AuthSession{}, err
+	}
+	return authSession, nil
 }

@@ -10,11 +10,13 @@ import (
 
 type Handler struct {
 	googleLogin *application.GoogleLoginService
+	sessionService *application.SessionService
 }
 
-func NewHandler(googleLogin *application.GoogleLoginService) *Handler {
+func NewHandler(googleLogin *application.GoogleLoginService, sessionService *application.SessionService) *Handler {
 	return &Handler{
 		googleLogin: googleLogin,
+		sessionService: sessionService,
 	}
 }
 
@@ -39,8 +41,8 @@ func (h *Handler) GoogleLogin(c fiber.Ctx) error {
 func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 	state := c.Query("state")
 	code := c.Query("code")
-	sessionID := c.Cookies("oauth_session_id")
-	user, err := h.googleLogin.Complete(c.Context(), sessionID, state, code)
+	tempSessionID := c.Cookies("oauth_session_id")
+	user, err := h.googleLogin.Complete(c.Context(), tempSessionID, state, code)
 	if err != nil {
 		if errors.Is(err, application.ErrInvalidOAuthSession) {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -51,6 +53,28 @@ func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 			"error": "Failed to complete Google login",
 		})
 	}
+	credientials, err := h.sessionService.Create(c.Context(), user.ID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Error creating access token",
+		})
+	}
+	c.Cookie(&fiber.Cookie{
+		Name: "access_token",
+		Value: credientials.AccessToken,
+		Path: "/",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires: credientials.AccessTokenExpiresAt,
+	})
+	c.Cookie(&fiber.Cookie{
+		Name: "refresh_token",
+		Value: credientials.RefreshToken,
+		Path: "/",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires: credientials.RefreshTokenExpiresAt,
+	})
 	c.Cookie(&fiber.Cookie{
 		Name: "oauth_session_id",
 		Value: "",
@@ -60,4 +84,31 @@ func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 		Expires: time.Now().Add(-time.Hour),
 	})
 	return c.Status(fiber.StatusOK).JSON(user)
+}
+
+func (h *Handler) GoogleLogout(c fiber.Ctx) error {
+	rawAccessToken := c.Cookies("access_token")
+	err := h.sessionService.RevokeSession(c.Context(), rawAccessToken)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Error creating access token",
+		})
+	}
+	c.Cookie(&fiber.Cookie{
+		Name: "access_token",
+		Value: "",
+		Path: "/",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires: time.Now().Add(-time.Hour),
+	})
+	c.Cookie(&fiber.Cookie{
+		Name: "refresh_token",
+		Value: "",
+		Path: "/",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires: time.Now().Add(-time.Hour),
+	})
+	return c.Status(fiber.StatusOK).SendString("Logout success")
 }

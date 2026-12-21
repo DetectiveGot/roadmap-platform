@@ -10,6 +10,7 @@ import (
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/http"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/memory"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/postgres"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/token"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/config"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/database"
@@ -26,6 +27,19 @@ func run() error {
 	}
 	defer pool.Close()
 	userRepo := postgres.NewUserRepository(pool)
+	sessionRepo := postgres.NewAuthSessionRepository(pool)
+	
+	accessTokenManager, err := token.NewAccessTokenManager(cfg.JWTSecret)
+	if err != nil {
+		return fmt.Errorf("failed to initialize access token manager: %w", err)
+	}
+	refreshTokenManager := token.NewRefreshTokenManager()
+	sessionService := application.NewSessionService(
+		sessionRepo,
+		accessTokenManager,
+		refreshTokenManager,
+	)
+
 	userService := application.NewService(userRepo)
 	providerCtx, cancelProvider := context.WithTimeout(
 		context.Background(),
@@ -48,7 +62,10 @@ func run() error {
 		oauthStore,
 	)
 	app := fiber.New()
-	authHandler := http.NewHandler(googleLoginService)
+	authHandler := http.NewHandler(
+		googleLoginService,
+		sessionService,
+	)
 	api := app.Group("api/v1")
 	http.RouteHandler(api, authHandler)
 	app.Get("/health", func(c fiber.Ctx) error {
