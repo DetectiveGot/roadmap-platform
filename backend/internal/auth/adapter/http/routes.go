@@ -7,4 +7,5 @@ func RouteHandler(router fiber.Router, handler *Handler) {
 	auth.Get("/google", handler.GoogleLogin)
 	auth.Get("/google/callback", handler.GoogleCallback)
 	auth.Post("/google/logout", handler.GoogleLogout)
+	auth.Post("/refresh", handler.Refresh)
 }

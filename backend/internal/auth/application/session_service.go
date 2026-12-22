@@ -115,3 +115,43 @@ func (r *SessionService) Authenticate(
 	}
 	return identity, nil
 }
+
+func (r *SessionService) Refresh(
+	ctx context.Context,
+	rawRefreshToken string,
+) (LoginCredentials, error) {
+	if rawRefreshToken == "" {
+		return LoginCredentials{}, ErrInvalidRefreshToken
+	}
+	oldTokenHash := r.refreshTokens.Hash(rawRefreshToken)
+	newRefreshToken, newTokenHash, err := r.refreshTokens.Generate()
+	if err != nil {
+		return LoginCredentials{}, err
+	}
+	session, err := r.sessions.RotateRefreshToken(
+		ctx,
+		oldTokenHash,
+		newTokenHash,
+	)
+	if err != nil {
+		return LoginCredentials{}, err
+	}
+	accessTokenExpiresAt := time.Now().Add(3*time.Hour)
+	if accessTokenExpiresAt.After(session.ExpiresAt) {
+		accessTokenExpiresAt = session.ExpiresAt
+	}
+	accesToken, err := r.accessTokens.Issue(
+		session.UserID.String(),
+		session.ID.String(),
+		accessTokenExpiresAt,
+	)
+	if err != nil {
+		return LoginCredentials{}, err
+	}
+	return LoginCredentials{
+		AccessToken: accesToken,
+		RefreshToken: newRefreshToken,
+		AccessTokenExpiresAt: accessTokenExpiresAt,
+		RefreshTokenExpiresAt: session.ExpiresAt,
+	}, nil
+}

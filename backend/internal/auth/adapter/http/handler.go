@@ -70,7 +70,7 @@ func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 	c.Cookie(&fiber.Cookie{
 		Name: "refresh_token",
 		Value: credientials.RefreshToken,
-		Path: "/",
+		Path: "/api/v1/auth",
 		SameSite: "Lax",
 		HTTPOnly: true,
 		Expires: credientials.RefreshTokenExpiresAt,
@@ -105,10 +105,41 @@ func (h *Handler) GoogleLogout(c fiber.Ctx) error {
 	c.Cookie(&fiber.Cookie{
 		Name: "refresh_token",
 		Value: "",
-		Path: "/",
+		Path: "/api/v1/auth",
 		SameSite: "Lax",
 		HTTPOnly: true,
 		Expires: time.Now().Add(-time.Hour),
 	})
 	return c.Status(fiber.StatusOK).SendString("Logout success")
+}
+
+func (h *Handler) Refresh(c fiber.Ctx) error {
+	rawRefreshToken := c.Cookies("refresh_token")
+	credentials, err := h.sessionService.Refresh(
+		c.Context(),
+		rawRefreshToken,
+	)
+	if err != nil {
+        if errors.Is(err, application.ErrInvalidRefreshToken) {
+            return c.SendStatus(fiber.StatusUnauthorized)
+        }
+        return c.SendStatus(fiber.StatusInternalServerError)
+    }
+	c.Cookie(&fiber.Cookie{
+        Name:     "access_token",
+        Value:    credentials.AccessToken,
+        Path:     "/",
+        SameSite: "Lax",
+        HTTPOnly: true,
+        Expires:  credentials.AccessTokenExpiresAt,
+    })
+    c.Cookie(&fiber.Cookie{
+        Name:     "refresh_token",
+        Value:    credentials.RefreshToken,
+        Path:     "/api/v1/auth",
+        SameSite: "Lax",
+        HTTPOnly: true,
+        Expires:  credentials.RefreshTokenExpiresAt,
+    })
+	return c.SendStatus(fiber.StatusNoContent)
 }

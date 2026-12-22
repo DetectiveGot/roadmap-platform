@@ -70,4 +70,9 @@ type AuthSessionRepository interface {
 		ctx context.Context,
 		sessionID uuid.UUID,
 	) (domain.AuthSession, error)
+	RotateRefreshToken(
+		ctx context.Context,
+		oldTokenHash string,
+		newTokenHash string,
+	) (domain.AuthSession, error)
 }
