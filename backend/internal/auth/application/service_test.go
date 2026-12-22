@@ -16,6 +16,7 @@ type fakeUserRepository struct {
 	createCalls      int
 	findCalls        int
 	foundAfterCreate *domain.User
+	createdUser      domain.User
 }
 
 func (r *fakeUserRepository) FindByGoogleSub(
@@ -34,6 +35,7 @@ func (r *fakeUserRepository) Create(
 	user domain.User,
 ) (domain.User, error) {
 	r.createCalls++
+	r.createdUser = user
 
 	if r.createErr != nil {
 		return domain.User{}, r.createErr

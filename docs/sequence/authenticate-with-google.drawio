@@ -97,7 +97,7 @@
             <mxPoint x="1030" y="1214" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="0fcF3z2ckdr61HpqRfcl-24" edge="1" parent="1" style="endArrow=open;endSize=12;dashed=1;html=1;rounded=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="&lt;div&gt;Set session cookie&lt;/div&gt;&lt;div&gt;and redirect to home&lt;/div&gt;">
+        <mxCell id="0fcF3z2ckdr61HpqRfcl-24" edge="1" parent="1" style="endArrow=open;endSize=12;dashed=1;html=1;rounded=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" value="&lt;div&gt;Set HttpOnly access and refresh cookies&lt;/div&gt;&lt;div&gt;and redirect to home&lt;/div&gt;">
           <mxGeometry relative="1" width="160" as="geometry">
             <mxPoint as="offset" />
             <mxPoint x="1020" y="1300" as="sourcePoint" />

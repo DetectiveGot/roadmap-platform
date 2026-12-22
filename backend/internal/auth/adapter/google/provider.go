@@ -3,6 +3,7 @@ package google
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -59,7 +60,7 @@ func (p *Provider) ExchangeIdentity(
 	code, nonce, codeVerifier string,
 ) (application.GoogleIdentity, error) {
 	if code == "" || nonce == "" || codeVerifier == "" {
-		return application.GoogleIdentity{}, errors.New("missing OAuth parameters")
+		return application.GoogleIdentity{}, fmt.Errorf("missing OAuth parameters: %w", application.ErrInvalidGoogleIdentity)
 	}
 	token, err := p.oauthConfig.Exchange(
 		ctx,
@@ -67,30 +68,40 @@ func (p *Provider) ExchangeIdentity(
 		oauth2.VerifierOption(codeVerifier),
 	)
 	if err != nil {
+		var retrieveErr *oauth2.RetrieveError
+		if errors.As(err, &retrieveErr) {
+			switch retrieveErr.ErrorCode {
+			case "invalid_grant", "invalid_request", "access_denied":
+				return application.GoogleIdentity{}, application.ErrInvalidGoogleIdentity
+			}
+		}
 		return application.GoogleIdentity{}, err
 	}
 
 	rawIDToken, ok := token.Extra("id_token").(string)
 	if !ok || rawIDToken == "" {
-		return application.GoogleIdentity{}, errors.New("missing ID token")
+		return application.GoogleIdentity{}, fmt.Errorf("missing ID token: %w", application.ErrInvalidGoogleIdentity)
 	}
 
 	idToken, err := p.verifier.Verify(ctx, rawIDToken)
 	if err != nil {
-		return application.GoogleIdentity{}, err
+		if ctx.Err() != nil {
+			return application.GoogleIdentity{}, ctx.Err()
+		}
+		return application.GoogleIdentity{}, application.ErrInvalidGoogleIdentity
 	}
 	if idToken.Nonce != nonce {
-		return application.GoogleIdentity{}, errors.New("invalid nonce")
+		return application.GoogleIdentity{}, fmt.Errorf("invalid nonce: %w", application.ErrInvalidGoogleIdentity)
 	}
 	var claims struct {
 		Email string `json:"email"`
 		Name  string `json:"name"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
-		return application.GoogleIdentity{}, err
+		return application.GoogleIdentity{}, application.ErrInvalidGoogleIdentity
 	}
 	if idToken.Subject == "" || claims.Email == "" {
-		return application.GoogleIdentity{}, errors.New("incomplete Google identity")
+		return application.GoogleIdentity{}, fmt.Errorf("incomplete Google identity: %w", application.ErrInvalidGoogleIdentity)
 	}
 	if claims.Name == "" {
 		claims.Name = claims.Email

@@ -12,7 +12,7 @@ import (
 )
 
 type UserRepository struct {
-	pool *pgxpool.Pool
+	pool authDB
 }
 
 var _ application.UserRepository = (*UserRepository)(nil)

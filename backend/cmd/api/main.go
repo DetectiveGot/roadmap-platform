@@ -24,7 +24,10 @@ import (
 )
 
 func run() error {
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	pool, err := database.Connect(ctx, cfg.DatabaseURL)
 	cancel()
@@ -34,7 +37,7 @@ func run() error {
 	defer pool.Close()
 	userRepo := authpostgres.NewUserRepository(pool)
 	sessionRepo := authpostgres.NewAuthSessionRepository(pool)
-	
+
 	accessTokenManager, err := token.NewAccessTokenManager(cfg.JWTSecret)
 	if err != nil {
 		return fmt.Errorf("failed to initialize access token manager: %w", err)
@@ -68,19 +71,26 @@ func run() error {
 	}
 	oauthStore := memory.NewOAuthSessionStore()
 	googleLoginService := authapp.NewGoogleLoginService(
-		userService,
 		googleProvider,
 		oauthStore,
+		sessionService,
+		authpostgres.NewLoginTransaction(pool),
 	)
 	app := fiber.New()
 	authHandler := authhttp.NewHandler(
 		googleLoginService,
 		sessionService,
+		userService,
+		authhttp.Config{
+			FrontendURL: cfg.FrontendURL, FrontendOrigin: cfg.FrontendOrigin,
+			SecureCookies: cfg.SecureCookies, CookieSameSite: cfg.CookieSameSite,
+		},
 	)
 	roadmapHandler := roadmaphttp.NewHandler(roadmapService)
 	topicHandler := roadmaphttp.NewTopicHandler(topicService)
 
-	api := app.Group("/api/v1")
+	app.Use(authHandler.CORS())
+	api := app.Group("/api/v1", authHandler.CSRFProtection)
 
 	authhttp.RouteHandler(api, authHandler)
 	roadmaphttp.RouteHandler(

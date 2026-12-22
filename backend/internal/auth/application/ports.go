@@ -64,8 +64,10 @@ type AuthSessionRepository interface {
 		userID uuid.UUID,
 		tokenHash string,
 		expiresAt time.Time,
+		prepare func(domain.AuthSession) error,
 	) (domain.AuthSession, error)
 	RevokeSession(ctx context.Context, sessionID uuid.UUID) (domain.AuthSession, error)
+	RevokeByRefreshToken(ctx context.Context, tokenHash string) error
 	GetAuthSession(
 		ctx context.Context,
 		sessionID uuid.UUID,
@@ -74,5 +76,11 @@ type AuthSessionRepository interface {
 		ctx context.Context,
 		oldTokenHash string,
 		newTokenHash string,
+		prepare func(domain.AuthSession) error,
 	) (domain.AuthSession, error)
+}
+
+// LoginTransaction scopes account registration and initial session creation to one transaction.
+type LoginTransaction interface {
+	WithinTransaction(ctx context.Context, login func(UserRepository, AuthSessionRepository) error) error
 }

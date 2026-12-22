@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
 	"github.com/gofiber/fiber/v3"
@@ -11,21 +12,30 @@ import (
 type Handler struct {
 	googleLogin    *application.GoogleLoginService
 	sessionService *application.SessionService
+	userService    *application.Service
+	config         Config
 }
 
-func NewHandler(googleLogin *application.GoogleLoginService, sessionService *application.SessionService) *Handler {
+type Config struct {
+	FrontendURL    string
+	FrontendOrigin string
+	SecureCookies  bool
+	CookieSameSite string
+}
+
+func NewHandler(googleLogin *application.GoogleLoginService, sessionService *application.SessionService, userService *application.Service, config Config) *Handler {
 	return &Handler{
 		googleLogin:    googleLogin,
 		sessionService: sessionService,
+		userService:    userService,
+		config:         config,
 	}
 }
 
 func (h *Handler) GoogleLogin(c fiber.Ctx) error {
 	loginData, err := h.googleLogin.Begin(c.Context())
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to initiate Google login",
-		})
+		return handleAuthError(c, err)
 	}
 	c.Cookie(&fiber.Cookie{
 		Name:     "oauth_session_id",
@@ -33,89 +43,40 @@ func (h *Handler) GoogleLogin(c fiber.Ctx) error {
 		Path:     "/api/v1/auth/google",
 		SameSite: "Lax",
 		HTTPOnly: true,
+		Secure:   h.config.SecureCookies,
 		Expires:  loginData.ExpiresAt,
 	})
 	return c.Redirect().Status(fiber.StatusFound).To(loginData.AuthorizationURL)
 }
 
 func (h *Handler) GoogleCallback(c fiber.Ctx) error {
+	// Google redirects to this endpoint from a different origin. OAuth state, nonce
+	// and PKCE protect the callback independently of the API mutation origin check.
+	tempSessionID := c.Cookies("oauth_session_id")
+	h.clearOAuthCookie(c)
+	if c.Query("error") != "" {
+		return handleAuthError(c, application.ErrInvalidOAuthSession)
+	}
 	state := c.Query("state")
 	code := c.Query("code")
-	tempSessionID := c.Cookies("oauth_session_id")
-	user, err := h.googleLogin.Complete(c.Context(), tempSessionID, state, code)
+	credentials, err := h.googleLogin.Complete(c.Context(), tempSessionID, state, code)
 	if err != nil {
-		if errors.Is(err, application.ErrInvalidOAuthSession) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "Invalid or expired login attempt",
-			})
-		}
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Failed to complete Google login",
-		})
+		return handleAuthError(c, err)
 	}
-	credientials, err := h.sessionService.Create(c.Context(), user.ID)
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Error creating access token",
-		})
-	}
-	c.Cookie(&fiber.Cookie{
-		Name:     "access_token",
-		Value:    credientials.AccessToken,
-		Path:     "/",
-		SameSite: "Lax",
-		HTTPOnly: true,
-		Expires:  credientials.AccessTokenExpiresAt,
-	})
-	c.Cookie(&fiber.Cookie{
-		Name:     "refresh_token",
-		Value:    credientials.RefreshToken,
-		Path:     "/api/v1/auth",
-		SameSite: "Lax",
-		HTTPOnly: true,
-		Expires:  credientials.RefreshTokenExpiresAt,
-	})
-	c.Cookie(&fiber.Cookie{
-		Name:     "oauth_session_id",
-		Value:    "",
-		Path:     "/api/v1/auth/google",
-		SameSite: "Lax",
-		HTTPOnly: true,
-		Expires:  time.Now().Add(-time.Hour),
-	})
-	return c.Status(fiber.StatusOK).JSON(user)
+	h.setCredentials(c, credentials)
+	return c.Redirect().Status(fiber.StatusFound).To(h.config.FrontendURL)
 }
 
-func (h *Handler) GoogleLogout(c fiber.Ctx) error {
-	rawAccessToken := c.Cookies("access_token")
-	err := h.sessionService.RevokeSession(c.Context(), rawAccessToken)
+func (h *Handler) Logout(c fiber.Ctx) error {
+	err := h.sessionService.Logout(c.Context(), c.Cookies("refresh_token"), c.Cookies("access_token"))
 	if err != nil {
-		if errors.Is(err, application.ErrInvalidAccessToken) {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "Unauthorized",
-			})
+		if errors.Is(err, application.ErrInvalidAccessToken) || errors.Is(err, application.ErrInvalidRefreshToken) {
+			h.clearCredentials(c)
 		}
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to revoke session",
-		})
+		return handleAuthError(c, err)
 	}
-	c.Cookie(&fiber.Cookie{
-		Name:     "access_token",
-		Value:    "",
-		Path:     "/",
-		SameSite: "Lax",
-		HTTPOnly: true,
-		Expires:  time.Now().Add(-time.Hour),
-	})
-	c.Cookie(&fiber.Cookie{
-		Name:     "refresh_token",
-		Value:    "",
-		Path:     "/api/v1/auth",
-		SameSite: "Lax",
-		HTTPOnly: true,
-		Expires:  time.Now().Add(-time.Hour),
-	})
-	return c.Status(fiber.StatusOK).SendString("Logout success")
+	h.clearCredentials(c)
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *Handler) Refresh(c fiber.Ctx) error {
@@ -126,25 +87,92 @@ func (h *Handler) Refresh(c fiber.Ctx) error {
 	)
 	if err != nil {
 		if errors.Is(err, application.ErrInvalidRefreshToken) {
-			return c.SendStatus(fiber.StatusUnauthorized)
+			h.clearCredentials(c)
 		}
-		return c.SendStatus(fiber.StatusInternalServerError)
+		return handleAuthError(c, err)
 	}
+	h.setCredentials(c, credentials)
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+type userResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (h *Handler) Me(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(uuid.UUID)
+	if !ok {
+		return handleAuthError(c, application.ErrInvalidAccessToken)
+	}
+	user, err := h.userService.GetUser(c.Context(), userID)
+	if err != nil {
+		return handleAuthError(c, err)
+	}
+	return c.Status(fiber.StatusOK).JSON(userResponse{
+		ID: user.ID, Email: user.Email, Name: user.Name,
+		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
+	})
+}
+
+func (h *Handler) setCredentials(c fiber.Ctx, credentials application.LoginCredentials) {
 	c.Cookie(&fiber.Cookie{
 		Name:     "access_token",
 		Value:    credentials.AccessToken,
 		Path:     "/",
-		SameSite: "Lax",
+		SameSite: h.config.CookieSameSite,
 		HTTPOnly: true,
+		Secure:   h.config.SecureCookies,
 		Expires:  credentials.AccessTokenExpiresAt,
 	})
 	c.Cookie(&fiber.Cookie{
 		Name:     "refresh_token",
 		Value:    credentials.RefreshToken,
 		Path:     "/api/v1/auth",
-		SameSite: "Lax",
+		SameSite: h.config.CookieSameSite,
 		HTTPOnly: true,
+		Secure:   h.config.SecureCookies,
 		Expires:  credentials.RefreshTokenExpiresAt,
 	})
-	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *Handler) clearCredentials(c fiber.Ctx) {
+	h.clearCookie(c, "access_token", "/", h.config.CookieSameSite)
+	h.clearCookie(c, "refresh_token", "/api/v1/auth", h.config.CookieSameSite)
+}
+
+func (h *Handler) clearOAuthCookie(c fiber.Ctx) {
+	h.clearCookie(c, "oauth_session_id", "/api/v1/auth/google", "Lax")
+}
+
+func (h *Handler) clearCookie(c fiber.Ctx, name, path, sameSite string) {
+	c.Cookie(&fiber.Cookie{
+		Name: name, Path: path, SameSite: sameSite,
+		HTTPOnly: true, Secure: h.config.SecureCookies,
+		MaxAge: -1, Expires: time.Now().Add(-time.Hour),
+	})
+}
+
+type authErrorResponse struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func authError(c fiber.Ctx, status int, code, message string) error {
+	c.Set("Cache-Control", "no-store")
+	return c.Status(status).JSON(authErrorResponse{Code: code, Message: message})
+}
+
+func handleAuthError(c fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, application.ErrInvalidOAuthSession), errors.Is(err, application.ErrInvalidGoogleIdentity):
+		return authError(c, fiber.StatusBadRequest, "INVALID_REQUEST", "Invalid or expired Google login attempt.")
+	case errors.Is(err, application.ErrInvalidAccessToken), errors.Is(err, application.ErrInvalidRefreshToken), errors.Is(err, application.ErrUserNotFound):
+		return authError(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Authentication is required or the credentials are invalid.")
+	default:
+		return authError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")
+	}
 }

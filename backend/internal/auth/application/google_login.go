@@ -5,25 +5,26 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"time"
-
-	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/domain"
 )
 
 type GoogleLoginService struct {
-	users    *Service
-	provider GoogleIdentityProvider
-	sessions OAuthSessionStore
+	provider       GoogleIdentityProvider
+	sessions       OAuthSessionStore
+	sessionService *SessionService
+	transaction    LoginTransaction
 }
 
 func NewGoogleLoginService(
-	users *Service,
 	provider GoogleIdentityProvider,
 	sessions OAuthSessionStore,
+	sessionService *SessionService,
+	transaction LoginTransaction,
 ) *GoogleLoginService {
 	return &GoogleLoginService{
-		users:    users,
-		provider: provider,
-		sessions: sessions,
+		provider:       provider,
+		sessions:       sessions,
+		sessionService: sessionService,
+		transaction:    transaction,
 	}
 }
 
@@ -74,14 +75,14 @@ func (s *GoogleLoginService) Begin(
 func (s *GoogleLoginService) Complete(
 	ctx context.Context,
 	sessionID, state, code string,
-) (domain.User, error) {
+) (LoginCredentials, error) {
 	if sessionID == "" || state == "" || code == "" {
-		return domain.User{}, ErrInvalidOAuthSession
+		return LoginCredentials{}, ErrInvalidOAuthSession
 	}
 
 	session, err := s.sessions.Consume(ctx, sessionID, state)
 	if err != nil {
-		return domain.User{}, err
+		return LoginCredentials{}, err
 	}
 
 	identity, err := s.provider.ExchangeIdentity(
@@ -91,8 +92,8 @@ func (s *GoogleLoginService) Complete(
 		session.CodeVerifier,
 	)
 	if err != nil {
-		return domain.User{}, err
+		return LoginCredentials{}, err
 	}
 
-	return s.users.FindOrCreateUser(ctx, identity)
+	return s.sessionService.Login(ctx, s.transaction, identity)
 }

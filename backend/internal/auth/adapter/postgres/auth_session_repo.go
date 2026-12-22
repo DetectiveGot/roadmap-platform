@@ -13,7 +13,7 @@ import (
 )
 
 type AuthSessionRepository struct {
-	pool *pgxpool.Pool
+	pool authDB
 }
 
 func NewAuthSessionRepository(
@@ -29,6 +29,7 @@ func (r *AuthSessionRepository) CreateWithRefreshToken(
 	userID uuid.UUID,
 	tokenHash string,
 	expiresAt time.Time,
+	prepare func(domain.AuthSession) error,
 ) (domain.AuthSession, error) {
 	var createdSession domain.AuthSession
 	tx, err := r.pool.Begin(ctx)
@@ -57,6 +58,9 @@ func (r *AuthSessionRepository) CreateWithRefreshToken(
 	`
 	_, err = tx.Exec(ctx, refreshTokenQuery, createdSession.ID, tokenHash, expiresAt)
 	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	if err := prepare(createdSession); err != nil {
 		return domain.AuthSession{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -130,7 +134,38 @@ func (r *AuthSessionRepository) RotateRefreshToken(
 	ctx context.Context,
 	oldTokenHash string,
 	newTokenHash string,
+	prepare func(domain.AuthSession) error,
 ) (domain.AuthSession, error) {
+	return r.withRefreshSession(ctx, oldTokenHash, func(tx pgx.Tx, session domain.AuthSession) error {
+		if err := prepare(session); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE refresh_tokens
+			SET used_at = $2
+			WHERE token_hash = $1
+		`, oldTokenHash, time.Now())
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO refresh_tokens (session_id, token_hash, expires_at)
+			VALUES ($1, $2, $3)
+		`, session.ID, newTokenHash, session.ExpiresAt)
+		return err
+	})
+}
+
+func (r *AuthSessionRepository) RevokeByRefreshToken(ctx context.Context, tokenHash string) error {
+	_, err := r.withRefreshSession(ctx, tokenHash, func(tx pgx.Tx, session domain.AuthSession) error {
+		_, err := tx.Exec(ctx, `UPDATE auth_sessions SET revoked_at = $2 WHERE id = $1`, session.ID, time.Now())
+		return err
+	})
+	return err
+}
+
+// withRefreshSession serializes refresh and logout using the same session-then-token lock order.
+func (r *AuthSessionRepository) withRefreshSession(ctx context.Context, tokenHash string, use func(pgx.Tx, domain.AuthSession) error) (domain.AuthSession, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return domain.AuthSession{}, err
@@ -142,7 +177,7 @@ func (r *AuthSessionRepository) RotateRefreshToken(
         SELECT session_id
         FROM refresh_tokens
         WHERE token_hash = $1
-    `, oldTokenHash).Scan(&sessionID)
+    `, tokenHash).Scan(&sessionID)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.AuthSession{}, application.ErrInvalidRefreshToken
@@ -180,7 +215,7 @@ func (r *AuthSessionRepository) RotateRefreshToken(
         FROM refresh_tokens
         WHERE token_hash = $1 AND session_id = $2
         FOR UPDATE
-    `, oldTokenHash, sessionID).Scan(
+    `, tokenHash, sessionID).Scan(
 		&expiresAt,
 		&usedAt,
 	)
@@ -217,23 +252,7 @@ func (r *AuthSessionRepository) RotateRefreshToken(
 	if !expiresAt.After(now) {
 		return domain.AuthSession{}, application.ErrInvalidRefreshToken
 	}
-	_, err = tx.Exec(ctx, `
-        UPDATE refresh_tokens
-        SET used_at = $2
-        WHERE token_hash = $1
-    `, oldTokenHash, now)
-
-	if err != nil {
-		return domain.AuthSession{}, err
-	}
-	_, err = tx.Exec(ctx, `
-        INSERT INTO refresh_tokens (
-            session_id, token_hash, expires_at
-        )
-        VALUES ($1, $2, $3)
-    `, sessionID, newTokenHash, authSession.ExpiresAt)
-
-	if err != nil {
+	if err := use(tx, authSession); err != nil {
 		return domain.AuthSession{}, err
 	}
 	if err = tx.Commit(ctx); err != nil {

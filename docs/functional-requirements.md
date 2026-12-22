@@ -15,11 +15,13 @@ The platform enables users to organize, manage, and track their self-directed le
 - Returning users authenticate using their existing account.
 - Successful authentication redirects users to the home page.
 - Failed authentication must not create an account or authenticated session.
+- Users can retrieve their current account information using their active application session.
 
 ### FR-02: Logout
 
 - Authenticated users can log out.
 - Logout invalidates the corresponding application authentication session.
+- Users can log out while their refresh token remains valid, including after access-token expiration.
 - Logging out does not sign the user out of their Google account.
 
 ### FR-23: Theme Selection

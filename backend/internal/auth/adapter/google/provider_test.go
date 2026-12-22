@@ -2,9 +2,11 @@ package google
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"crypto"
@@ -15,6 +17,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -91,7 +94,7 @@ func TestExchangeIdentity_MissingIDToken(t *testing.T) {
 		oauth2.GenerateVerifier(),
 	)
 
-	if err == nil || err.Error() != "missing ID token" {
+	if !errors.Is(err, application.ErrInvalidGoogleIdentity) || !strings.Contains(err.Error(), "missing ID token") {
 		t.Errorf("Expected missing ID token error, got %v", err)
 	}
 }

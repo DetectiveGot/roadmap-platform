@@ -45,6 +45,8 @@ The application is responsible for maintaining `updated_at` timestamps when reco
 - Refresh tokens are stored as hashes rather than plaintext.
 - Consumed refresh tokens are retained as needed for reuse detection.
 - JWT access tokens are not individually stored in the database.
+- Every protected access checks the corresponding session's user, expiration and revocation state.
+- Refresh token rotation and refresh-authenticated logout lock the session row before the refresh token row. Reuse of a consumed refresh token revokes the session.
 
 ### 4.2 Roadmaps
 
@@ -129,7 +131,9 @@ Further indexes may be introduced based on measured query performance.
 Database transactions are used for operations requiring atomicity, including:
 
 - User registration and initial authentication session creation.
-- Refresh token rotation.
+- Initial authentication issues the access JWT before committing the account, session and hashed refresh token. Token generation or signing failures roll back those changes.
+- Refresh token rotation, including successful access-token issuance before committing consumption and replacement of the refresh token. Session revocation on reuse is committed before rejecting the replay.
+- Session revocation using the active refresh token, serialized with refresh rotation.
 - Topic creation and deletion.
 - Dependency creation and validation.
 - Topic hierarchy and learning status transitions.

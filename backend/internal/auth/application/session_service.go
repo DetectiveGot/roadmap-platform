@@ -38,26 +38,49 @@ func (r *SessionService) Create(
 	ctx context.Context,
 	userID uuid.UUID,
 ) (LoginCredentials, error) {
+	return r.create(ctx, r.sessions, userID)
+}
+
+func (r *SessionService) Login(ctx context.Context, transaction LoginTransaction, identity GoogleIdentity) (LoginCredentials, error) {
+	var credentials LoginCredentials
+	err := transaction.WithinTransaction(ctx, func(users UserRepository, sessions AuthSessionRepository) error {
+		user, err := NewService(users).FindOrCreateUser(ctx, identity)
+		if err != nil {
+			return err
+		}
+		credentials, err = r.create(ctx, sessions, user.ID)
+		return err
+	})
+	if err != nil {
+		return LoginCredentials{}, err
+	}
+	return credentials, nil
+}
+
+func (r *SessionService) create(ctx context.Context, sessions AuthSessionRepository, userID uuid.UUID) (LoginCredentials, error) {
 	refreshToken, hashedRefresh, err := r.refreshTokens.Generate()
 	if err != nil {
 		return LoginCredentials{}, err
 	}
 	sessionExpiresAt := time.Now().Add(7 * 24 * time.Hour)
-	session, err := r.sessions.CreateWithRefreshToken(ctx, userID, hashedRefresh, sessionExpiresAt)
+	var credentials LoginCredentials
+	_, err = sessions.CreateWithRefreshToken(ctx, userID, hashedRefresh, sessionExpiresAt, func(session domain.AuthSession) error {
+		var err error
+		credentials, err = r.issueCredentials(session, refreshToken)
+		return err
+	})
 	if err != nil {
 		return LoginCredentials{}, err
 	}
-	accessTokenExpiresAt := time.Now().Add(3 * time.Hour)
-	accessToken, err := r.accessTokens.Issue(userID.String(), session.ID.String(), accessTokenExpiresAt)
-	if err != nil {
-		return LoginCredentials{}, err
+	return credentials, nil
+}
+
+// Logout prefers the refresh credential, which remains usable after the access JWT expires.
+func (r *SessionService) Logout(ctx context.Context, rawRefreshToken, rawAccessToken string) error {
+	if rawRefreshToken != "" {
+		return r.sessions.RevokeByRefreshToken(ctx, r.refreshTokens.Hash(rawRefreshToken))
 	}
-	return LoginCredentials{
-		AccessToken:           accessToken,
-		RefreshToken:          refreshToken,
-		AccessTokenExpiresAt:  accessTokenExpiresAt,
-		RefreshTokenExpiresAt: sessionExpiresAt,
-	}, nil
+	return r.RevokeSession(ctx, rawAccessToken)
 }
 
 func (r *SessionService) RevokeSession(
@@ -118,29 +141,46 @@ func (r *SessionService) Refresh(
 	if err != nil {
 		return LoginCredentials{}, err
 	}
-	session, err := r.sessions.RotateRefreshToken(
+	var credentials LoginCredentials
+	_, err = r.sessions.RotateRefreshToken(
 		ctx,
 		oldTokenHash,
 		newTokenHash,
+		func(session domain.AuthSession) error {
+			var err error
+			credentials, err = r.issueCredentials(session, newRefreshToken)
+			return err
+		},
 	)
 	if err != nil {
 		return LoginCredentials{}, err
 	}
+	return credentials, nil
+}
+
+func (r *SessionService) issueCredentials(session domain.AuthSession, refreshToken string) (LoginCredentials, error) {
 	accessTokenExpiresAt := time.Now().Add(3 * time.Hour)
 	if accessTokenExpiresAt.After(session.ExpiresAt) {
 		accessTokenExpiresAt = session.ExpiresAt
 	}
-	accesToken, err := r.accessTokens.Issue(
+	accessTokenExpiresAt = accessTokenExpiresAt.Truncate(time.Second)
+	if !accessTokenExpiresAt.After(time.Now()) {
+		return LoginCredentials{}, ErrInvalidRefreshToken
+	}
+	accessToken, err := r.accessTokens.Issue(
 		session.UserID.String(),
 		session.ID.String(),
 		accessTokenExpiresAt,
 	)
 	if err != nil {
+		if !accessTokenExpiresAt.After(time.Now()) {
+			return LoginCredentials{}, ErrInvalidRefreshToken
+		}
 		return LoginCredentials{}, err
 	}
 	return LoginCredentials{
-		AccessToken:           accesToken,
-		RefreshToken:          newRefreshToken,
+		AccessToken:           accessToken,
+		RefreshToken:          refreshToken,
 		AccessTokenExpiresAt:  accessTokenExpiresAt,
 		RefreshTokenExpiresAt: session.ExpiresAt,
 	}, nil

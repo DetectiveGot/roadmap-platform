@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/domain"
 )
@@ -33,6 +35,40 @@ type fakeOAuthSessionStore struct {
 	exists  bool
 }
 
+type fakeLoginTransaction struct {
+	users    UserRepository
+	sessions AuthSessionRepository
+	calls    int
+}
+
+func (r *fakeLoginTransaction) WithinTransaction(_ context.Context, login func(UserRepository, AuthSessionRepository) error) error {
+	r.calls++
+	return login(r.users, r.sessions)
+}
+
+type fakeInitialSessionRepository struct {
+	AuthSessionRepository
+	called bool
+}
+
+func (r *fakeInitialSessionRepository) CreateWithRefreshToken(_ context.Context, userID uuid.UUID, _ string, expiresAt time.Time, prepare func(domain.AuthSession) error) (domain.AuthSession, error) {
+	r.called = true
+	session := domain.AuthSession{ID: uuid.New(), UserID: userID, ExpiresAt: expiresAt}
+	return session, prepare(session)
+}
+
+type loginAccessTokens struct{ AccessTokenManager }
+
+func (loginAccessTokens) Issue(string, string, time.Time) (string, error) {
+	return "test-access-token", nil
+}
+
+type loginRefreshTokens struct{ RefreshTokenManager }
+
+func (loginRefreshTokens) Generate() (string, string, error) {
+	return "test-refresh-token", "test-refresh-hash", nil
+}
+
 func (s *fakeOAuthSessionStore) Save(
 	ctx context.Context,
 	id string,
@@ -57,14 +93,14 @@ func (s *fakeOAuthSessionStore) Consume(
 }
 
 func TestGoogleLoginService_Begin(t *testing.T) {
-	repo := &fakeUserRepository{}
 	provider := &fakeGoogleProvider{}
 	store := &fakeOAuthSessionStore{}
 
 	service := NewGoogleLoginService(
-		NewService(repo),
 		provider,
 		store,
+		nil,
+		nil,
 	)
 
 	result, err := service.Begin(context.Background())
@@ -121,11 +157,15 @@ func TestGoogleLoginService_Complete(t *testing.T) {
 	}
 
 	store := &fakeOAuthSessionStore{}
+	sessions := &fakeInitialSessionRepository{}
+	transaction := &fakeLoginTransaction{users: repo, sessions: sessions}
+	sessionService := NewSessionService(sessions, loginAccessTokens{}, loginRefreshTokens{})
 
 	service := NewGoogleLoginService(
-		NewService(repo),
 		provider,
 		store,
+		sessionService,
+		transaction,
 	)
 
 	ctx := context.Background()
@@ -135,7 +175,7 @@ func TestGoogleLoginService_Complete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, err := service.Complete(
+	credentials, err := service.Complete(
 		ctx,
 		start.SessionID,
 		store.session.State,
@@ -145,8 +185,11 @@ func TestGoogleLoginService_Complete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if user != expectedUser {
-		t.Errorf("Expected %v, got %v", expectedUser, user)
+	if repo.createdUser != expectedUser {
+		t.Error("Expected the verified Google identity to be registered")
+	}
+	if credentials.AccessToken != "test-access-token" || credentials.RefreshToken != "test-refresh-token" || !sessions.called || transaction.calls != 1 {
+		t.Error("Expected credentials from one transactional login")
 	}
 
 	if provider.exchangeCalls != 1 {
@@ -182,11 +225,13 @@ func TestGoogleLoginService_InvalidState(t *testing.T) {
 	repo := &fakeUserRepository{}
 	provider := &fakeGoogleProvider{}
 	store := &fakeOAuthSessionStore{}
+	transaction := &fakeLoginTransaction{users: repo}
 
 	service := NewGoogleLoginService(
-		NewService(repo),
 		provider,
 		store,
+		nil,
+		transaction,
 	)
 
 	ctx := context.Background()
@@ -211,7 +256,7 @@ func TestGoogleLoginService_InvalidState(t *testing.T) {
 		t.Error("Should not contact Google")
 	}
 
-	if repo.createCalls != 0 {
+	if repo.createCalls != 0 || transaction.calls != 0 {
 		t.Error("Should not create a user")
 	}
 }

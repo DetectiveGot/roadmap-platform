@@ -75,8 +75,12 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	}
 
 	app := fiber.New()
-	api := app.Group("/api/v1")
-	authHandler := authhttp.NewHandler(nil, sessionService)
+	const frontendOrigin = "http://localhost:3000"
+	authHandler := authhttp.NewHandler(nil, sessionService, application.NewService(userRepo), authhttp.Config{
+		FrontendURL: frontendOrigin, FrontendOrigin: frontendOrigin, CookieSameSite: "Lax",
+	})
+	app.Use(authHandler.CORS())
+	api := app.Group("/api/v1", authHandler.CSRFProtection)
 	authhttp.RouteHandler(api, authHandler)
 	roadmaphttp.RouteHandler(api,
 		roadmaphttp.NewHandler(roadmapapp.NewRoadmapService(roadmaps)),
@@ -87,6 +91,7 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	request := func(t *testing.T, method, path, body, accessToken string, wantStatus int) []byte {
 		t.Helper()
 		req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
+		req.Header.Set("Origin", frontendOrigin)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -106,6 +111,22 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		return data
+	}
+	for _, origin := range []string{"", "https://attacker.example.test"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/roadmaps", strings.NewReader(`{"title":"Rejected roadmap"}`))
+		req.Header.Set("Content-Type", "application/json")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		req.AddCookie(&http.Cookie{Name: "access_token", Value: credentials.AccessToken})
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatal("learning mutations must reject missing or untrusted origins")
+		}
 	}
 
 	data := request(t, http.MethodGet, "/roadmaps", "", credentials.AccessToken, http.StatusOK)
@@ -146,7 +167,7 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	}
 	request(t, http.MethodGet, "/roadmaps", "", missingSessionToken, http.StatusUnauthorized)
 	request(t, http.MethodGet, "/roadmaps", "", "", http.StatusUnauthorized)
-	request(t, http.MethodPost, "/auth/google/logout", "", credentials.AccessToken, http.StatusOK)
+	request(t, http.MethodPost, "/auth/logout", "", credentials.AccessToken, http.StatusNoContent)
 	request(t, http.MethodGet, "/roadmaps", "", credentials.AccessToken, http.StatusUnauthorized)
-	request(t, http.MethodPost, "/auth/google/logout", "", credentials.AccessToken, http.StatusUnauthorized)
+	request(t, http.MethodPost, "/auth/logout", "", credentials.AccessToken, http.StatusUnauthorized)
 }

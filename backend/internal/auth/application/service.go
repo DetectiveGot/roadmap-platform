@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/domain"
 )
@@ -21,6 +22,10 @@ func NewService(users UserRepository) *Service {
 	return &Service{
 		users: users,
 	}
+}
+
+func (s *Service) GetUser(ctx context.Context, userID uuid.UUID) (domain.User, error) {
+	return s.users.FindByID(ctx, userID)
 }
 
 func (s *Service) FindOrCreateUser(
@@ -45,4 +50,3 @@ func (s *Service) FindOrCreateUser(
 	}
 	return createdUser, err
 }
-

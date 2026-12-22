@@ -1,14 +1,15 @@
 # Roadmap Platform — initial MVP API contract
-# Deployment-specific cookie settings and immediate JWT revocation remain open.
 openapi: 3.1.0
 info:
   title: Roadmap Platform API
-  description:
-    REST API for self-directed learning roadmap management. Initial MVP contract; authentication
-    lifetimes and deployment-specific cookie settings remain to be finalized.
-  version: 0.2.0
+  description: >-
+    REST API for self-directed learning roadmap management. Authentication uses host-only HttpOnly
+    access and refresh cookies. Browser clients use credentials: include and all state-changing
+    API requests require the configured frontend Origin. Production cookies use Secure;
+    SameSite defaults to Lax and can be configured as None for cross-site HTTPS deployments.
+  version: 0.3.0
 servers:
-  - url: http://localhost:8080/api/v1
+  - url: http://localhost:8081/api/v1
     description: Local development server
 tags:
   - name: Authentication
@@ -19,7 +20,7 @@ tags:
   - name: Notes
   - name: Learning Resources
 security:
-  - bearerAuth: []
+  - accessCookie: []
 paths:
   /auth/google:
     get:
@@ -37,6 +38,10 @@ paths:
               description: Redirect destination. No application tokens in the URL.
               schema:
                 type: string
+            Set-Cookie:
+              description: HttpOnly OAuth session cookie, scoped to /api/v1/auth/google, SameSite=Lax and Secure in production.
+              schema:
+                type: string
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/google/callback:
@@ -47,8 +52,9 @@ paths:
       operationId: googleAuthCallback
       description:
         Validate the callback state, exchange the authorization code, verify Google identity,
-        find or create the user, create an application session, set the refresh cookie and redirect. A
-        provider error or invalid callback must not authenticate the user.
+        atomically find or create the user and create an application session, set both HttpOnly
+        credential cookies and redirect to the configured frontend home URL. Invalid callbacks
+        and provider errors fail without creating a user or session. The OAuth session cookie is cleared.
       security: []
       parameters:
         - name: code
@@ -68,14 +74,13 @@ paths:
           description: Redirect.
           headers:
             Location:
-              description: Redirect destination. No application tokens in the URL.
+              description: Configured frontend home URL. No application tokens in the URL.
               schema:
                 type: string
             Set-Cookie:
               description:
-                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
-                cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
-                to be finalized.
+                Sets access_token (path /) and refresh_token (path /api/v1/auth), both HttpOnly,
+                host-only and Secure in production. Clears oauth_session_id with its original path.
               schema:
                 type: string
         "400":
@@ -89,28 +94,27 @@ paths:
       summary: Refresh access token and rotate refresh token
       operationId: refreshTokens
       description:
-        Consumes the current refresh token, issues a new access JWT and rotates the refresh
-        cookie. Reject invalid, expired, reused or revoked credentials. Protect this cookie-authenticated
-        endpoint against CSRF.
+        Consumes the current refresh token, issues a new access JWT and rotates both cookies.
+        Rejects invalid, expired, reused or revoked credentials. A reused token revokes the session.
+        Credentials are delivered only through Set-Cookie. Invalid credentials clear both cookies;
+        unexpected server errors preserve the cookies for retry.
       security:
         - refreshCookie: []
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
-        "200":
-          description: Success.
+        "204":
+          description: Success. No response body.
           headers:
             Set-Cookie:
               description:
-                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
-                cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
-                to be finalized.
+                Rotates access_token and refresh_token with their original cookie paths and security attributes.
               schema:
                 type: string
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TokenResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/logout:
@@ -120,24 +124,28 @@ paths:
       summary: Revoke current authentication session
       operationId: logout
       description:
-        Revoke the session and its refresh credentials; clear the refresh cookie. Client discards
-        the access JWT. Immediate access-token revocation enforcement is pending detailed authentication
-        design. Protect this cookie-authenticated endpoint against CSRF.
+        Revoke the session using its refresh cookie, even after access-token expiration.
+        When the refresh cookie is absent, a valid access cookie may identify the current session.
+        Both cookies are cleared on success or invalid credentials. Session revocation immediately
+        invalidates subsequent access and refresh requests. Unexpected server errors preserve the cookies.
       security:
         - refreshCookie: []
+        - accessCookie: []
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
           headers:
             Set-Cookie:
               description:
-                Sets, rotates or clears the HttpOnly refresh cookie as appropriate. Production
-                cookie uses Secure; path must cover refresh and logout. SameSite and cross-origin configuration
-                to be finalized.
+                Clears access_token and refresh_token using their original cookie paths and security attributes.
               schema:
                 type: string
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/me:
@@ -146,6 +154,7 @@ paths:
         - Authentication
       summary: Get current authenticated user
       operationId: getMe
+      description: Returns the current user from the validated access cookie and active application session.
       responses:
         "200":
           description: Success.
@@ -190,6 +199,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/RoadmapCreate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "201":
           description: Created successfully.
@@ -201,6 +212,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}:
@@ -235,6 +248,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/RoadmapUpdate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success.
@@ -246,6 +261,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -256,11 +273,15 @@ paths:
       summary: Delete a roadmap
       operationId: deleteRoadmap
       description: Permanently removes the roadmap and its associated learning data.
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -303,6 +324,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/TopicCreate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "201":
           description: Created successfully.
@@ -314,6 +337,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -355,6 +380,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/TopicUpdate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success.
@@ -366,6 +393,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -375,11 +404,15 @@ paths:
         - Topics
       summary: Delete a topic and its descendants
       operationId: deleteTopic
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -406,6 +439,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/TopicMove"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success. Returns the moved topic, or the unchanged topic for a no-op move.
@@ -417,6 +452,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -460,6 +497,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/DependencyCreate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "201":
           description: Created successfully.
@@ -471,6 +510,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -487,11 +528,15 @@ paths:
         - Dependencies
       summary: Remove a prerequisite relationship
       operationId: deleteDependency
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -511,6 +556,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/StatusUpdate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success.
@@ -522,6 +569,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -652,6 +701,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NoteWrite"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success.
@@ -669,6 +720,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -678,11 +731,15 @@ paths:
         - Notes
       summary: Delete topic note
       operationId: deleteNote
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -721,6 +778,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ResourceCreate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "201":
           description: Created successfully.
@@ -732,6 +791,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -768,6 +829,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ResourceUpdate"
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "200":
           description: Success.
@@ -779,6 +842,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -788,26 +853,39 @@ paths:
         - Learning Resources
       summary: Delete a learning resource
       operationId: deleteResource
+      parameters:
+        - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: HttpOnly access JWT. Every protected request also validates its PostgreSQL session.
     refreshCookie:
       type: apiKey
       in: cookie
       name: refresh_token
+      description: HttpOnly opaque refresh credential. Stored as a hash on the server.
   parameters:
+    mutationOrigin:
+      name: Origin
+      in: header
+      required: true
+      description: Must exactly match the configured frontend origin (scheme, host and port). Browsers set this automatically.
+      schema:
+        type: string
     roadmap_id:
       name: roadmap_id
       in: path
@@ -867,22 +945,6 @@ components:
         - name
         - created_at
         - updated_at
-    TokenResponse:
-      type: object
-      properties:
-        access_token:
-          type: string
-        token_type:
-          type: string
-          const: Bearer
-        expires_in:
-          type: integer
-          minimum: 1
-          description: Access token lifetime in seconds.
-      required:
-        - access_token
-        - token_type
-        - expires_in
     Error:
       type: object
       properties:
@@ -1254,6 +1316,15 @@ components:
           example:
             code: UNAUTHORIZED
             message: Authentication is required or the credentials are invalid.
+    CsrfRejected:
+      description: State-changing request has a missing or untrusted Origin.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: CSRF_REJECTED
+            message: The request origin is not allowed.
     NotFound:
       description: Resource not found or not owned by the authenticated user.
       content:

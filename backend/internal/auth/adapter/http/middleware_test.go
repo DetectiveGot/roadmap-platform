@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	nethttp "net/http"
@@ -86,7 +87,7 @@ func TestAuthMiddleware(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := middlewareSessionRepository{session: tt.session, err: tt.lookupErr}
 			service := application.NewSessionService(repo, manager, nil)
-			handler := NewHandler(nil, service)
+			handler := NewHandler(nil, service, nil, Config{})
 			app := fiber.New()
 			app.Get("/protected", handler.AuthMiddleware, func(c fiber.Ctx) error {
 				userID, userOK := c.Locals("user_id").(uuid.UUID)
@@ -115,6 +116,16 @@ func TestAuthMiddleware(t *testing.T) {
 			}
 			if strings.Contains(string(body), databaseError.Error()) {
 				t.Error("response disclosed an internal database error")
+			}
+			if tt.wantStatus != nethttp.StatusOK {
+				var response authErrorResponse
+				wantCode := "UNAUTHORIZED"
+				if tt.wantStatus == nethttp.StatusInternalServerError {
+					wantCode = "INTERNAL_ERROR"
+				}
+				if err := json.Unmarshal(body, &response); err != nil || response.Code != wantCode || response.Message == "" {
+					t.Errorf("expected structured error %s", wantCode)
+				}
 			}
 		})
 	}

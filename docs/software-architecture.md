@@ -87,17 +87,19 @@ Shared infrastructure must not contain feature-specific business logic.
 
 Google OpenID Connect is used as the external identity provider.
 
-After successful authentication, the backend issues a short-lived JWT access token and a refresh token.
+After successful Google authentication, the backend creates the user account (when needed), the authentication session and its initial refresh token in one PostgreSQL transaction. The access JWT is issued before that transaction commits. The callback sets the application cookies and redirects to the configured frontend Home URL.
 
-Access tokens are used to authenticate protected API requests. Refresh tokens are used to obtain new access tokens through a dedicated refresh endpoint.
+The backend issues an access JWT with a three-hour maximum lifetime and an opaque refresh token. The session has a fixed seven-day lifetime. Both credentials are delivered in host-only HttpOnly cookies named `access_token` (path `/`) and `refresh_token` (path `/api/v1/auth`). The access JWT's lifetime is capped by the session expiration. Tokens are kept out of URLs and response bodies.
 
-Refresh token rotation and reuse detection are used to reduce the risk of refresh token misuse.
+Protected requests verify the JWT and retrieve the corresponding PostgreSQL session, checking its user, expiration and revocation state. `GET /auth/me` returns the authenticated user's public account fields.
 
-Logout revokes the refresh token. The access token revocation strategy must also satisfy the logout requirements.
+`POST /auth/refresh` rotates the refresh cookie and renews the access cookie in a single database transaction. Access token issuance must succeed before rotation commits. Consumed refresh tokens are retained for reuse detection. Reuse revokes the session, including the current refresh token and subsequent access requests.
 
-Authorization and resource ownership are enforced by the backend.
+`POST /auth/logout` uses the refresh cookie when present, including after access-token expiration. A valid access cookie may be used when the refresh cookie is absent. Logout revokes the session and clears both cookies. The session row lock serializes refresh and logout.
 
-Token lifetimes, storage mechanisms, and revocation policies will be specified during detailed authentication design.
+The backend allows credentialed cross-origin requests from the configured frontend origin only. Every state-changing API request must include that exact `Origin`, including refresh, logout and learning data mutations. The Google callback is protected by OAuth state, nonce and PKCE instead. Production cookies are Secure. SameSite defaults to Lax, with an explicit None option for cross-site HTTPS deployments. The temporary OAuth session cookie always uses SameSite=Lax to support Google's redirect.
+
+Authorization and resource ownership are enforced by the backend. Use same-site frontend and API domains when possible because browser third-party cookie restrictions can prevent cross-site cookie authentication.
 
 ## 6. Data Persistence
 
