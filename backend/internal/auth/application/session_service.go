@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 	"uuid"
+
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/domain"
 )
 
 type SessionService struct {
@@ -71,4 +73,45 @@ func (r *SessionService) RevokeSession(
 	}
 	_, err = r.sessions.RevokeSession(ctx, sessionID)
 	return err
+}
+
+func (r *SessionService) GetAuthSession(
+	ctx context.Context,
+	rawAccessToken string,
+) (domain.AuthSession, error) {
+	identity, err := r.accessTokens.Verify(rawAccessToken)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	sessionID, err := uuid.Parse(identity.SessionID)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	authSession, err := r.sessions.GetAuthSession(ctx, sessionID)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	return authSession, nil
+}
+
+func (r *SessionService) Authenticate(
+	ctx context.Context,
+	rawAccessToken string,
+) (AccessTokenIdentity, error) {
+	identity, err := r.accessTokens.Verify(rawAccessToken)
+	if err != nil {
+		return AccessTokenIdentity{}, err
+	}
+	sessionID, err := uuid.Parse(identity.SessionID)
+    if err != nil {
+        return AccessTokenIdentity{}, ErrInvalidAccessToken
+    }
+	authSession, err := r.sessions.GetAuthSession(ctx, sessionID)
+	if err != nil {
+		return AccessTokenIdentity{}, err
+	}
+	if identity.UserID != authSession.ID.String() || authSession.RevokedAt != nil || !time.Now().Before(authSession.ExpiresAt) {
+		return AccessTokenIdentity{}, ErrInvalidAccessToken
+	}
+	return identity, nil
 }

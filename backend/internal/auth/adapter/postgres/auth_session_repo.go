@@ -93,3 +93,26 @@ func (r *AuthSessionRepository) RevokeSession(
 	}
 	return authSession, nil
 }
+
+func (r *AuthSessionRepository) GetAuthSession(
+	ctx context.Context,
+	sessionID uuid.UUID,
+) (domain.AuthSession, error) {
+	query := `
+		SELECT id, user_id, created_at, expires_at, revoked_at
+		FROM auth_sessions
+		WHERE id=$1
+	`
+	var authSession domain.AuthSession
+	err := r.pool.QueryRow(ctx, query, sessionID).Scan(
+		&authSession.ID,
+		&authSession.UserID,
+		&authSession.CreatedAt,
+		&authSession.ExpiresAt,
+		&authSession.RevokedAt,
+	)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	return authSession, nil
+}

@@ -66,4 +66,8 @@ type AuthSessionRepository interface {
 		expiresAt time.Time,
 	) (domain.AuthSession, error)
 	RevokeSession(ctx context.Context, sessionID uuid.UUID) (domain.AuthSession, error)
+	GetAuthSession(
+		ctx context.Context,
+		sessionID uuid.UUID,
+	) (domain.AuthSession, error)
 }
