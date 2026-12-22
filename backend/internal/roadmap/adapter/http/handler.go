@@ -36,6 +36,19 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
         return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
             "error": "Roadmap not found",
         })
+	case errors.Is(err, application.ErrInvalidTopicTitle):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid topic title",
+		})
+
+	case errors.Is(err, application.ErrInvalidTopicParent):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid topic parent",
+		})
+	case errors.Is(err, application.ErrTopicNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Topic not found",
+		})
 
     default:
         return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{

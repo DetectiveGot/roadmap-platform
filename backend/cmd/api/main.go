@@ -48,6 +48,9 @@ func run() error {
 	roadmapRepo := roadmappostgres.NewRoadmapRepository(pool)
 	roadmapService := roadmapapp.NewRoadmapService(roadmapRepo)
 
+	topicRepo := roadmappostgres.NewTopicRepository(pool)
+	topicService := roadmapapp.NewTopicService(topicRepo)
+
 	userService := authapp.NewService(userRepo)
 	providerCtx, cancelProvider := context.WithTimeout(
 		context.Background(),
@@ -75,11 +78,17 @@ func run() error {
 		sessionService,
 	)
 	roadmapHandler := roadmaphttp.NewHandler(roadmapService)
+	topicHandler := roadmaphttp.NewTopicHandler(topicService)
 
 	api := app.Group("/api/v1")
 
 	authhttp.RouteHandler(api, authHandler)
-	roadmaphttp.RouteHandler(api, roadmapHandler, authHandler.AuthMiddleware)
+	roadmaphttp.RouteHandler(
+		api,
+		roadmapHandler,
+		topicHandler,
+		authHandler.AuthMiddleware,
+	)
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
 			"status": "ok",

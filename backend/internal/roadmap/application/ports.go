@@ -32,3 +32,35 @@ type RoadmapRepository interface {
 		roadmapID uuid.UUID,
 	) (domain.Roadmap, error)
 }
+
+type TopicRepository interface {
+    GetTopics(
+        ctx context.Context,
+        userID uuid.UUID,
+        roadmapID uuid.UUID,
+    ) ([]domain.Topic, error)
+
+    GetTopic(
+        ctx context.Context,
+        userID uuid.UUID,
+        topicID uuid.UUID,
+    ) (domain.Topic, error)
+
+    CreateTopic(
+        ctx context.Context,
+        userID uuid.UUID,
+        topic domain.Topic,
+    ) (domain.Topic, error)
+
+    UpdateTopic(
+        ctx context.Context,
+        userID uuid.UUID,
+        topic domain.Topic,
+    ) (domain.Topic, error)
+
+    DeleteTopic(
+        ctx context.Context,
+        userID uuid.UUID,
+        topicID uuid.UUID,
+    ) (domain.Topic, error)
+}
