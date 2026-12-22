@@ -13,7 +13,7 @@ type Handler struct {
 }
 
 type RoadmapRequest struct {
-	Title string `json:"title"`
+	Title       string  `json:"title"`
 	Description *string `json:"description"`
 }
 
@@ -26,16 +26,16 @@ func NewHandler(
 }
 
 func handleRoadmapError(c fiber.Ctx, err error) error {
-    switch {
-    case errors.Is(err, application.ErrInvalidRoadmapTitle):
-        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-            "error": "Invalid roadmap title",
-        })
+	switch {
+	case errors.Is(err, application.ErrInvalidRoadmapTitle):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid roadmap title",
+		})
 
-    case errors.Is(err, application.ErrRoadmapNotFound):
-        return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-            "error": "Roadmap not found",
-        })
+	case errors.Is(err, application.ErrRoadmapNotFound):
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Roadmap not found",
+		})
 	case errors.Is(err, application.ErrInvalidTopicTitle):
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Invalid topic title",
@@ -50,20 +50,16 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 			"error": "Topic not found",
 		})
 
-    default:
-        return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-            "error": "Internal server error",
-        })
-    }
+	default:
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Internal server error",
+		})
+	}
 }
 
 func (h *Handler) GetRoadmaps(c fiber.Ctx) error {
-	userIDString, ok := c.Locals("user_id").(string)
+	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
-	}
-	userID, err := uuid.Parse(userIDString)
-	if err != nil {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 
@@ -77,12 +73,8 @@ func (h *Handler) GetRoadmaps(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetRoadmap(c fiber.Ctx) error {
-	userIDString, ok := c.Locals("user_id").(string)
+	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
-	}
-	userID, err := uuid.Parse(userIDString)
-	if err != nil {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
@@ -99,7 +91,7 @@ func (h *Handler) GetRoadmap(c fiber.Ctx) error {
 }
 
 func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
-	userIDString, ok := c.Locals("user_id").(string)
+	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
@@ -107,11 +99,7 @@ func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
 	if err := c.Bind().Body(&request); err != nil {
 		return c.SendStatus(fiber.StatusBadRequest)
 	}
-	
-	userID, err := uuid.Parse(userIDString)
-	if err != nil {
-		return c.SendStatus(fiber.StatusUnauthorized)
-	}
+
 	createdRoadmap, err := h.RoadmapService.CreateRoadmap(c.Context(), userID, request.Title, request.Description)
 	if err != nil {
 		return handleRoadmapError(c, err)
@@ -122,7 +110,7 @@ func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
 }
 
 func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
-	userIDString, ok := c.Locals("user_id").(string)
+	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
@@ -130,11 +118,7 @@ func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
 	if err := c.Bind().Body(&request); err != nil {
 		return c.SendStatus(fiber.StatusBadRequest)
 	}
-	
-	userID, err := uuid.Parse(userIDString)
-	if err != nil {
-		return c.SendStatus(fiber.StatusUnauthorized)
-	}
+
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
 		return c.SendStatus(fiber.StatusBadRequest)
@@ -149,15 +133,11 @@ func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
 }
 
 func (h *Handler) DeleteRoadmap(c fiber.Ctx) error {
-	userIDString, ok := c.Locals("user_id").(string)
+	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
-	
-	userID, err := uuid.Parse(userIDString)
-	if err != nil {
-		return c.SendStatus(fiber.StatusUnauthorized)
-	}
+
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
 		return c.SendStatus(fiber.StatusBadRequest)

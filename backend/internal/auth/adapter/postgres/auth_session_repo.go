@@ -88,6 +88,9 @@ func (r *AuthSessionRepository) RevokeSession(
 		&authSession.ExpiresAt,
 		&authSession.RevokedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthSession{}, application.ErrAuthSessionNotFound
+	}
 	if err != nil {
 		return domain.AuthSession{}, err
 	}
@@ -114,6 +117,9 @@ func (r *AuthSessionRepository) GetAuthSession(
 		&authSession.ExpiresAt,
 		&authSession.RevokedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthSession{}, application.ErrAuthSessionNotFound
+	}
 	if err != nil {
 		return domain.AuthSession{}, err
 	}
@@ -121,118 +127,118 @@ func (r *AuthSessionRepository) GetAuthSession(
 }
 
 func (r *AuthSessionRepository) RotateRefreshToken(
-    ctx context.Context,
-    oldTokenHash string,
-    newTokenHash string,
+	ctx context.Context,
+	oldTokenHash string,
+	newTokenHash string,
 ) (domain.AuthSession, error) {
-    tx, err := r.pool.Begin(ctx)
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
-    defer tx.Rollback(ctx)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	defer tx.Rollback(ctx)
 
-    var sessionID uuid.UUID
-    err = tx.QueryRow(ctx, `
+	var sessionID uuid.UUID
+	err = tx.QueryRow(ctx, `
         SELECT session_id
         FROM refresh_tokens
         WHERE token_hash = $1
     `, oldTokenHash).Scan(&sessionID)
 
-    if errors.Is(err, pgx.ErrNoRows) {
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
 
-    var authSession domain.AuthSession
-    err = tx.QueryRow(ctx, `
+	var authSession domain.AuthSession
+	err = tx.QueryRow(ctx, `
         SELECT id, user_id, created_at, expires_at, revoked_at
         FROM auth_sessions
         WHERE id = $1
         FOR UPDATE
     `, sessionID).Scan(
-        &authSession.ID,
-        &authSession.UserID,
-        &authSession.CreatedAt,
-        &authSession.ExpiresAt,
-        &authSession.RevokedAt,
-    )
+		&authSession.ID,
+		&authSession.UserID,
+		&authSession.CreatedAt,
+		&authSession.ExpiresAt,
+		&authSession.RevokedAt,
+	)
 
-    if errors.Is(err, pgx.ErrNoRows) {
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
 
-    var expiresAt time.Time
-    var usedAt *time.Time
+	var expiresAt time.Time
+	var usedAt *time.Time
 
-    err = tx.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
         SELECT expires_at, used_at
         FROM refresh_tokens
         WHERE token_hash = $1 AND session_id = $2
         FOR UPDATE
     `, oldTokenHash, sessionID).Scan(
-        &expiresAt,
-        &usedAt,
-    )
+		&expiresAt,
+		&usedAt,
+	)
 
-    if errors.Is(err, pgx.ErrNoRows) {
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
 
-    now := time.Now()
+	now := time.Now()
 
-    if authSession.RevokedAt != nil || !authSession.ExpiresAt.After(now) {
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
+	if authSession.RevokedAt != nil || !authSession.ExpiresAt.After(now) {
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
 
-    if usedAt != nil {
-        _, err = tx.Exec(ctx, `
+	if usedAt != nil {
+		_, err = tx.Exec(ctx, `
             UPDATE auth_sessions
             SET revoked_at = $2
             WHERE id = $1
         `, sessionID, now)
 
-        if err != nil {
-            return domain.AuthSession{}, err
-        }
-        if err = tx.Commit(ctx); err != nil {
-            return domain.AuthSession{}, err
-        }
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
+		if err != nil {
+			return domain.AuthSession{}, err
+		}
+		if err = tx.Commit(ctx); err != nil {
+			return domain.AuthSession{}, err
+		}
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
 
-    if !expiresAt.After(now) {
-        return domain.AuthSession{}, application.ErrInvalidRefreshToken
-    }
-    _, err = tx.Exec(ctx, `
+	if !expiresAt.After(now) {
+		return domain.AuthSession{}, application.ErrInvalidRefreshToken
+	}
+	_, err = tx.Exec(ctx, `
         UPDATE refresh_tokens
         SET used_at = $2
         WHERE token_hash = $1
     `, oldTokenHash, now)
 
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
-    _, err = tx.Exec(ctx, `
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	_, err = tx.Exec(ctx, `
         INSERT INTO refresh_tokens (
             session_id, token_hash, expires_at
         )
         VALUES ($1, $2, $3)
     `, sessionID, newTokenHash, authSession.ExpiresAt)
 
-    if err != nil {
-        return domain.AuthSession{}, err
-    }
-    if err = tx.Commit(ctx); err != nil {
-        return domain.AuthSession{}, err
-    }
+	if err != nil {
+		return domain.AuthSession{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return domain.AuthSession{}, err
+	}
 
-    return authSession, nil
+	return authSession, nil
 }

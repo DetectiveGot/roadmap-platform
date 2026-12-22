@@ -9,13 +9,13 @@ import (
 )
 
 type Handler struct {
-	googleLogin *application.GoogleLoginService
+	googleLogin    *application.GoogleLoginService
 	sessionService *application.SessionService
 }
 
 func NewHandler(googleLogin *application.GoogleLoginService, sessionService *application.SessionService) *Handler {
 	return &Handler{
-		googleLogin: googleLogin,
+		googleLogin:    googleLogin,
 		sessionService: sessionService,
 	}
 }
@@ -28,12 +28,12 @@ func (h *Handler) GoogleLogin(c fiber.Ctx) error {
 		})
 	}
 	c.Cookie(&fiber.Cookie{
-		Name: "oauth_session_id",
-		Value: loginData.SessionID,
-		Path: "/api/v1/auth/google",
+		Name:     "oauth_session_id",
+		Value:    loginData.SessionID,
+		Path:     "/api/v1/auth/google",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: loginData.ExpiresAt,
+		Expires:  loginData.ExpiresAt,
 	})
 	return c.Redirect().Status(fiber.StatusFound).To(loginData.AuthorizationURL)
 }
@@ -60,28 +60,28 @@ func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 		})
 	}
 	c.Cookie(&fiber.Cookie{
-		Name: "access_token",
-		Value: credientials.AccessToken,
-		Path: "/",
+		Name:     "access_token",
+		Value:    credientials.AccessToken,
+		Path:     "/",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: credientials.AccessTokenExpiresAt,
+		Expires:  credientials.AccessTokenExpiresAt,
 	})
 	c.Cookie(&fiber.Cookie{
-		Name: "refresh_token",
-		Value: credientials.RefreshToken,
-		Path: "/api/v1/auth",
+		Name:     "refresh_token",
+		Value:    credientials.RefreshToken,
+		Path:     "/api/v1/auth",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: credientials.RefreshTokenExpiresAt,
+		Expires:  credientials.RefreshTokenExpiresAt,
 	})
 	c.Cookie(&fiber.Cookie{
-		Name: "oauth_session_id",
-		Value: "",
-		Path: "/api/v1/auth/google",
+		Name:     "oauth_session_id",
+		Value:    "",
+		Path:     "/api/v1/auth/google",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: time.Now().Add(-time.Hour),
+		Expires:  time.Now().Add(-time.Hour),
 	})
 	return c.Status(fiber.StatusOK).JSON(user)
 }
@@ -90,25 +90,30 @@ func (h *Handler) GoogleLogout(c fiber.Ctx) error {
 	rawAccessToken := c.Cookies("access_token")
 	err := h.sessionService.RevokeSession(c.Context(), rawAccessToken)
 	if err != nil {
+		if errors.Is(err, application.ErrInvalidAccessToken) {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "Unauthorized",
+			})
+		}
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Error creating access token",
+			"error": "Failed to revoke session",
 		})
 	}
 	c.Cookie(&fiber.Cookie{
-		Name: "access_token",
-		Value: "",
-		Path: "/",
+		Name:     "access_token",
+		Value:    "",
+		Path:     "/",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: time.Now().Add(-time.Hour),
+		Expires:  time.Now().Add(-time.Hour),
 	})
 	c.Cookie(&fiber.Cookie{
-		Name: "refresh_token",
-		Value: "",
-		Path: "/api/v1/auth",
+		Name:     "refresh_token",
+		Value:    "",
+		Path:     "/api/v1/auth",
 		SameSite: "Lax",
 		HTTPOnly: true,
-		Expires: time.Now().Add(-time.Hour),
+		Expires:  time.Now().Add(-time.Hour),
 	})
 	return c.Status(fiber.StatusOK).SendString("Logout success")
 }
@@ -120,26 +125,26 @@ func (h *Handler) Refresh(c fiber.Ctx) error {
 		rawRefreshToken,
 	)
 	if err != nil {
-        if errors.Is(err, application.ErrInvalidRefreshToken) {
-            return c.SendStatus(fiber.StatusUnauthorized)
-        }
-        return c.SendStatus(fiber.StatusInternalServerError)
-    }
+		if errors.Is(err, application.ErrInvalidRefreshToken) {
+			return c.SendStatus(fiber.StatusUnauthorized)
+		}
+		return c.SendStatus(fiber.StatusInternalServerError)
+	}
 	c.Cookie(&fiber.Cookie{
-        Name:     "access_token",
-        Value:    credentials.AccessToken,
-        Path:     "/",
-        SameSite: "Lax",
-        HTTPOnly: true,
-        Expires:  credentials.AccessTokenExpiresAt,
-    })
-    c.Cookie(&fiber.Cookie{
-        Name:     "refresh_token",
-        Value:    credentials.RefreshToken,
-        Path:     "/api/v1/auth",
-        SameSite: "Lax",
-        HTTPOnly: true,
-        Expires:  credentials.RefreshTokenExpiresAt,
-    })
+		Name:     "access_token",
+		Value:    credentials.AccessToken,
+		Path:     "/",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires:  credentials.AccessTokenExpiresAt,
+	})
+	c.Cookie(&fiber.Cookie{
+		Name:     "refresh_token",
+		Value:    credentials.RefreshToken,
+		Path:     "/api/v1/auth",
+		SameSite: "Lax",
+		HTTPOnly: true,
+		Expires:  credentials.RefreshTokenExpiresAt,
+	})
 	return c.SendStatus(fiber.StatusNoContent)
 }

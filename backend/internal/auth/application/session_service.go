@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -41,7 +42,7 @@ func (r *SessionService) Create(
 	if err != nil {
 		return LoginCredentials{}, err
 	}
-	sessionExpiresAt := time.Now().Add(7*24*time.Hour)
+	sessionExpiresAt := time.Now().Add(7 * 24 * time.Hour)
 	session, err := r.sessions.CreateWithRefreshToken(ctx, userID, hashedRefresh, sessionExpiresAt)
 	if err != nil {
 		return LoginCredentials{}, err
@@ -52,9 +53,9 @@ func (r *SessionService) Create(
 		return LoginCredentials{}, err
 	}
 	return LoginCredentials{
-		AccessToken: accessToken,
-		RefreshToken: refreshToken,
-		AccessTokenExpiresAt: accessTokenExpiresAt,
+		AccessToken:           accessToken,
+		RefreshToken:          refreshToken,
+		AccessTokenExpiresAt:  accessTokenExpiresAt,
 		RefreshTokenExpiresAt: sessionExpiresAt,
 	}, nil
 }
@@ -63,19 +64,18 @@ func (r *SessionService) RevokeSession(
 	ctx context.Context,
 	rawAccessToken string,
 ) error {
-	identity, err := r.accessTokens.Verify(rawAccessToken)
+	session, err := r.Authenticate(ctx, rawAccessToken)
 	if err != nil {
 		return err
 	}
-	sessionID, err := uuid.Parse(identity.SessionID)
-	if err != nil {
+	_, err = r.sessions.RevokeSession(ctx, session.ID)
+	if errors.Is(err, ErrAuthSessionNotFound) {
 		return ErrInvalidAccessToken
 	}
-	_, err = r.sessions.RevokeSession(ctx, sessionID)
 	return err
 }
 
-func (r *SessionService) GetAuthSession(
+func (r *SessionService) Authenticate(
 	ctx context.Context,
 	rawAccessToken string,
 ) (domain.AuthSession, error) {
@@ -85,35 +85,25 @@ func (r *SessionService) GetAuthSession(
 	}
 	sessionID, err := uuid.Parse(identity.SessionID)
 	if err != nil {
-		return domain.AuthSession{}, err
+		return domain.AuthSession{}, ErrInvalidAccessToken
 	}
+	userID, err := uuid.Parse(identity.UserID)
+	if err != nil {
+		return domain.AuthSession{}, ErrInvalidAccessToken
+	}
+
 	authSession, err := r.sessions.GetAuthSession(ctx, sessionID)
+	if errors.Is(err, ErrAuthSessionNotFound) {
+		return domain.AuthSession{}, ErrInvalidAccessToken
+	}
 	if err != nil {
 		return domain.AuthSession{}, err
+	}
+	if authSession.ID != sessionID || authSession.UserID != userID ||
+		authSession.RevokedAt != nil || !time.Now().Before(authSession.ExpiresAt) {
+		return domain.AuthSession{}, ErrInvalidAccessToken
 	}
 	return authSession, nil
-}
-
-func (r *SessionService) Authenticate(
-	ctx context.Context,
-	rawAccessToken string,
-) (AccessTokenIdentity, error) {
-	identity, err := r.accessTokens.Verify(rawAccessToken)
-	if err != nil {
-		return AccessTokenIdentity{}, err
-	}
-	sessionID, err := uuid.Parse(identity.SessionID)
-    if err != nil {
-        return AccessTokenIdentity{}, ErrInvalidAccessToken
-    }
-	authSession, err := r.sessions.GetAuthSession(ctx, sessionID)
-	if err != nil {
-		return AccessTokenIdentity{}, err
-	}
-	if identity.UserID != authSession.ID.String() || authSession.RevokedAt != nil || !time.Now().Before(authSession.ExpiresAt) {
-		return AccessTokenIdentity{}, ErrInvalidAccessToken
-	}
-	return identity, nil
 }
 
 func (r *SessionService) Refresh(
@@ -136,7 +126,7 @@ func (r *SessionService) Refresh(
 	if err != nil {
 		return LoginCredentials{}, err
 	}
-	accessTokenExpiresAt := time.Now().Add(3*time.Hour)
+	accessTokenExpiresAt := time.Now().Add(3 * time.Hour)
 	if accessTokenExpiresAt.After(session.ExpiresAt) {
 		accessTokenExpiresAt = session.ExpiresAt
 	}
@@ -149,9 +139,9 @@ func (r *SessionService) Refresh(
 		return LoginCredentials{}, err
 	}
 	return LoginCredentials{
-		AccessToken: accesToken,
-		RefreshToken: newRefreshToken,
-		AccessTokenExpiresAt: accessTokenExpiresAt,
+		AccessToken:           accesToken,
+		RefreshToken:          newRefreshToken,
+		AccessTokenExpiresAt:  accessTokenExpiresAt,
 		RefreshTokenExpiresAt: session.ExpiresAt,
 	}, nil
 }
