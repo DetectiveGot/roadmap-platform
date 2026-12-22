@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/application"
@@ -17,32 +18,45 @@ type RoadmapRequest struct {
 }
 
 func NewHandler(
-	roadmapService application.RoadmapService,
+	roadmapService *application.RoadmapService,
 ) *Handler {
 	return &Handler{
-		RoadmapService: &roadmapService,
+		RoadmapService: roadmapService,
 	}
+}
+
+func handleRoadmapError(c fiber.Ctx, err error) error {
+    switch {
+    case errors.Is(err, application.ErrInvalidRoadmapTitle):
+        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+            "error": "Invalid roadmap title",
+        })
+
+    case errors.Is(err, application.ErrRoadmapNotFound):
+        return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+            "error": "Roadmap not found",
+        })
+
+    default:
+        return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+            "error": "Internal server error",
+        })
+    }
 }
 
 func (h *Handler) GetRoadmaps(c fiber.Ctx) error {
 	userIDString, ok := c.Locals("user_id").(string)
 	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "user_id failed type check",
-		});
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	userID, err := uuid.Parse(userIDString)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 
 	roadmaps, err := h.RoadmapService.GetRoadmaps(c.Context(), userID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
-		})
+		return handleRoadmapError(c, err)
 	}
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": roadmaps,
@@ -52,27 +66,19 @@ func (h *Handler) GetRoadmaps(c fiber.Ctx) error {
 func (h *Handler) GetRoadmap(c fiber.Ctx) error {
 	userIDString, ok := c.Locals("user_id").(string)
 	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "user_id failed type check",
-		});
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	userID, err := uuid.Parse(userIDString)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	roadmap, err := h.RoadmapService.GetRoadmap(c.Context(), roadmapUUID, userID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
-		})
+		return handleRoadmapError(c, err)
 	}
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": roadmap,
@@ -82,30 +88,22 @@ func (h *Handler) GetRoadmap(c fiber.Ctx) error {
 func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
 	userIDString, ok := c.Locals("user_id").(string)
 	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "user_id failed type check",
-		});
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	var request RoadmapRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	
 	userID, err := uuid.Parse(userIDString)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	createdRoadmap, err := h.RoadmapService.CreateRoadmap(c.Context(), userID, request.Title, request.Description)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
-		})
+		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"data": createdRoadmap,
 	})
 }
@@ -113,34 +111,24 @@ func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
 func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
 	userIDString, ok := c.Locals("user_id").(string)
 	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "user_id failed type check",
-		});
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	var request RoadmapRequest
 	if err := c.Bind().Body(&request); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	
 	userID, err := uuid.Parse(userIDString)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	updatedRoadmap, err := h.RoadmapService.UpdateRoadmap(c.Context(), userID, roadmapUUID, request.Title, request.Description)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
-		})
+		return handleRoadmapError(c, err)
 	}
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": updatedRoadmap,
@@ -150,28 +138,20 @@ func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
 func (h *Handler) DeleteRoadmap(c fiber.Ctx) error {
 	userIDString, ok := c.Locals("user_id").(string)
 	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "user_id failed type check",
-		});
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	
 	userID, err := uuid.Parse(userIDString)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to parse uuid",
-		})
+		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	deletedRoadmap, err := h.RoadmapService.DeleteRoadmap(c.Context(), userID, roadmapUUID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": err,
-		})
+		return handleRoadmapError(c, err)
 	}
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"data": deletedRoadmap,
