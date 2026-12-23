@@ -17,6 +17,9 @@ func ValidateTopicMove(topic domain.Topic, destination *domain.Topic, topics []d
 		(destination != nil && topic.ParentID != nil && destination.ID == *topic.ParentID) {
 		return false, nil
 	}
+	if hasDependencies {
+		return false, ErrTopicHasDependencies
+	}
 
 	byID := make(map[uuid.UUID]domain.Topic, len(topics))
 	children := make(map[uuid.UUID][]uuid.UUID)
@@ -72,9 +75,6 @@ func ValidateTopicMove(topic domain.Topic, destination *domain.Topic, topics []d
 		for _, childID := range children[node.id] {
 			stack = append(stack, subtreeNode{id: childID, depth: node.depth + 1})
 		}
-	}
-	if hasDependencies {
-		return false, ErrTopicHasDependencies
 	}
 	return true, nil
 }
