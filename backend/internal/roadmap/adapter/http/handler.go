@@ -25,12 +25,20 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 	case errors.Is(err, application.ErrInvalidRoadmapTitle), errors.Is(err, application.ErrInvalidTopicTitle), errors.Is(err, application.ErrInvalidMetadata):
 		return invalidRequest(c)
 	case errors.Is(err, application.ErrRoadmapMismatch):
-		return writeError(c, fiber.StatusConflict, "ROADMAP_MISMATCH", "The parent topic must belong to the same roadmap.")
+		return writeError(c, fiber.StatusConflict, "ROADMAP_MISMATCH", "The topics must belong to the requested roadmap.")
 	case errors.Is(err, application.ErrHierarchyDepthExceeded):
 		return writeError(c, fiber.StatusConflict, "HIERARCHY_DEPTH_EXCEEDED", "Topics may be nested up to three levels.")
 	case errors.Is(err, application.ErrHierarchyCycle):
 		return writeError(c, fiber.StatusConflict, "HIERARCHY_CYCLE", "Circular topic hierarchy relationships are prohibited.")
-	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound):
+	case errors.Is(err, application.ErrSelfDependency):
+		return writeError(c, fiber.StatusConflict, "SELF_DEPENDENCY", "A topic cannot be its own prerequisite.")
+	case errors.Is(err, application.ErrDependencyNotSiblings):
+		return writeError(c, fiber.StatusConflict, "DEPENDENCY_NOT_SIBLINGS", "Dependency topics must be siblings.")
+	case errors.Is(err, application.ErrDependencyAlreadyExists):
+		return writeError(c, fiber.StatusConflict, "DEPENDENCY_ALREADY_EXISTS", "The dependency already exists.")
+	case errors.Is(err, application.ErrDependencyCycle):
+		return writeError(c, fiber.StatusConflict, "DEPENDENCY_CYCLE", "The dependency would introduce a directed cycle.")
+	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound), errors.Is(err, application.ErrDependencyNotFound):
 		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:
 		return writeError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")

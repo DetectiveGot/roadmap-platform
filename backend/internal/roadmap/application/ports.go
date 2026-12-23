@@ -66,3 +66,9 @@ type TopicRepository interface {
 		topicID uuid.UUID,
 	) (domain.Topic, error)
 }
+
+type DependencyRepository interface {
+	GetDependencies(ctx context.Context, userID, roadmapID uuid.UUID) ([]domain.Dependency, error)
+	CreateDependency(ctx context.Context, userID, roadmapID, prerequisiteID, dependentID uuid.UUID) (domain.Dependency, error)
+	DeleteDependency(ctx context.Context, userID, roadmapID, prerequisiteID, dependentID uuid.UUID) error
+}

@@ -85,6 +85,8 @@ The combination of `prerequisite_id` and `dependent_id` forms a composite primar
 
 Foreign keys and SQL constraints enforce basic integrity, while the application performs graph validation and cycle detection.
 
+Dependency creation and deletion acquire the owned roadmap row lock before reading topics or edges. Creation validates the endpoints and rejects a proposed edge when its dependent can already reach its prerequisite in the current directed graph. The composite primary key additionally prevents duplicates. Both mutations update the roadmap activity timestamp within the same transaction and leave topic records unchanged. Dependency retrieval checks ownership and reads the edges from one consistent database snapshot.
+
 ### 4.5 Topic Workspace
 
 - Each topic may have zero or one note.
