@@ -55,6 +55,8 @@ func run() error {
 	topicService := roadmapapp.NewTopicService(topicRepo)
 	dependencyRepo := roadmappostgres.NewDependencyRepository(pool)
 	dependencyService := roadmapapp.NewDependencyService(dependencyRepo)
+	workspaceRepo := roadmappostgres.NewWorkspaceRepository(pool)
+	workspaceService := roadmapapp.NewWorkspaceService(workspaceRepo)
 
 	userService := authapp.NewService(userRepo)
 	providerCtx, cancelProvider := context.WithTimeout(
@@ -91,6 +93,7 @@ func run() error {
 	roadmapHandler := roadmaphttp.NewHandler(roadmapService)
 	topicHandler := roadmaphttp.NewTopicHandler(topicService)
 	dependencyHandler := roadmaphttp.NewDependencyHandler(dependencyService)
+	workspaceHandler := roadmaphttp.NewWorkspaceHandler(workspaceService)
 
 	app.Use(authHandler.CORS())
 	api := app.Group("/api/v1", authHandler.CSRFProtection)
@@ -101,6 +104,7 @@ func run() error {
 		roadmapHandler,
 		topicHandler,
 		dependencyHandler,
+		workspaceHandler,
 		authHandler.AuthMiddleware,
 	)
 	app.Get("/health", func(c fiber.Ctx) error {

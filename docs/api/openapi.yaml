@@ -719,6 +719,7 @@ paths:
         - Notes
       summary: Retrieve topic note
       operationId: getNote
+      description: Returns 404 if the topic or note is missing or the topic is unowned.
       responses:
         "200":
           description: Success.
@@ -726,6 +727,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Note"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -737,6 +740,9 @@ paths:
         - Notes
       summary: Create or replace topic note
       operationId: putNote
+      description:
+        Creates a note on the owned topic with status 201, or replaces its Markdown source with status 200.
+        Empty content is valid. Repeating identical content preserves both note and roadmap timestamps.
       requestBody:
         required: true
         content:
@@ -773,11 +779,14 @@ paths:
         - Notes
       summary: Delete topic note
       operationId: deleteNote
+      description: Deletes the note and records roadmap activity. Missing or unowned notes return 404.
       parameters:
         - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -794,6 +803,7 @@ paths:
         - Learning Resources
       summary: List topic learning resources
       operationId: listResources
+      description: Lists resources of the owned topic in creation order. Returns an empty array when none exist.
       responses:
         "200":
           description: Success.
@@ -803,6 +813,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Resource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -854,6 +866,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Resource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -865,6 +879,7 @@ paths:
         - Learning Resources
       summary: Update a learning resource
       operationId: updateResource
+      description: Omitted fields retain their values. Null fields are invalid. Repeating identical values preserves timestamps.
       requestBody:
         required: true
         content:
@@ -900,6 +915,8 @@ paths:
       responses:
         "204":
           description: Success. No response body.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

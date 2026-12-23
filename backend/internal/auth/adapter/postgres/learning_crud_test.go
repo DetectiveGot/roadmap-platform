@@ -56,6 +56,7 @@ func newCRUDFixture(t *testing.T) crudFixture {
 		roadmaphttp.NewHandler(roadmapapp.NewRoadmapService(roadmappostgres.NewRoadmapRepository(pool))),
 		roadmaphttp.NewTopicHandler(roadmapapp.NewTopicService(roadmappostgres.NewTopicRepository(pool))),
 		roadmaphttp.NewDependencyHandler(roadmapapp.NewDependencyService(roadmappostgres.NewDependencyRepository(pool))),
+		roadmaphttp.NewWorkspaceHandler(roadmapapp.NewWorkspaceService(roadmappostgres.NewWorkspaceRepository(pool))),
 		handler.AuthMiddleware,
 	)
 	return crudFixture{app: app, pool: pool, ownerID: owner.ID, ownerToken: ownerCredentials.AccessToken, otherToken: otherCredentials.AccessToken}
@@ -65,7 +66,7 @@ func (f crudFixture) request(t *testing.T, token, method, path, body string, sta
 	t.Helper()
 	req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Origin", crudOrigin)
-	if method == http.MethodPost || method == http.MethodPatch {
+	if method == http.MethodPost || method == http.MethodPatch || method == http.MethodPut {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if token != "" {

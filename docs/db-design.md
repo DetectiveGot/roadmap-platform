@@ -96,6 +96,8 @@ Dependency creation and deletion acquire the owned roadmap row lock before readi
 - Learning resource titles must not be empty.
 - Resource URLs must use HTTP or HTTPS.
 
+Workspace mutations acquire the owned roadmap row lock and recheck the topic or resource after locking. Note creation and replacement preserve Markdown source exactly, including empty content. The note primary key and roadmap lock serialize concurrent first writes. Resource patches merge only supplied fields using the current locked values. Actual changes update the workspace record and roadmap activity timestamps atomically; repeated identical values preserve timestamps. Topic metadata and hierarchy status are unaffected by workspace edits. Notes and resources remain attached to their topic IDs during movement and are removed through the existing cascade constraints on topic or roadmap deletion.
+
 ## 5. Learning Progress
 
 Learning statuses are stored only for leaf topics.

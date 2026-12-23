@@ -20,3 +20,7 @@ var ErrDependencyCycle = errors.New("dependency would introduce a directed cycle
 var ErrInvalidLearningStatus = errors.New("invalid learning status")
 var ErrTopicNotLeaf = errors.New("only leaf topics have editable learning status")
 var ErrTopicHasDependencies = errors.New("topic has dependencies")
+var ErrNoteNotFound = errors.New("topic note not found")
+var ErrResourceNotFound = errors.New("learning resource not found")
+var ErrInvalidNote = errors.New("invalid note content")
+var ErrInvalidResource = errors.New("invalid learning resource fields")
