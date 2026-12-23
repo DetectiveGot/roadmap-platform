@@ -53,6 +53,27 @@ func (s *TopicService) GetTopics(
 	return s.topics.GetTopics(ctx, userID, roadmapID)
 }
 
+func (s *TopicService) GetAvailableTopics(ctx context.Context, userID, roadmapID uuid.UUID) ([]domain.Topic, error) {
+	topics, err := s.GetTopics(ctx, userID, roadmapID)
+	if err != nil {
+		return nil, err
+	}
+	available := make([]domain.Topic, 0, len(topics))
+	for _, topic := range topics {
+		if topic.Available {
+			available = append(available, topic)
+		}
+	}
+	return available, nil
+}
+
+func (s *TopicService) UpdateLearningStatus(ctx context.Context, userID, topicID uuid.UUID, status domain.LearningStatus) (domain.Topic, error) {
+	if !status.Valid() {
+		return domain.Topic{}, ErrInvalidLearningStatus
+	}
+	return s.topics.UpdateLearningStatus(ctx, userID, topicID, status)
+}
+
 func (s *TopicService) GetTopic(
 	ctx context.Context,
 	userID uuid.UUID,

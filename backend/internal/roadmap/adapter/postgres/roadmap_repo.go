@@ -64,13 +64,18 @@ func (r *RoadmapRepository) GetRoadmaps(
 	ctx context.Context,
 	userID uuid.UUID,
 ) ([]domain.Roadmap, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
 	query := `
 		SELECT id, user_id, title, description, created_at, updated_at
 		FROM roadmaps
 		WHERE user_id = $1
 		ORDER BY updated_at DESC, id
 	`
-	rows, err := r.pool.Query(ctx, query, userID)
+	rows, err := tx.Query(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +91,22 @@ func (r *RoadmapRepository) GetRoadmaps(
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
+	// Fetch all owned topics once, avoiding one database query per roadmap.
+	topics, err := listUserTopics(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	byRoadmap := make(map[uuid.UUID][]domain.Topic)
+	for _, topic := range topics {
+		byRoadmap[topic.RoadmapID] = append(byRoadmap[topic.RoadmapID], topic)
+	}
+	for i := range roadmaps {
+		roadmaps[i].Progress, _ = domain.CalculateProgress(byRoadmap[roadmaps[i].ID])
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
 	return roadmaps, nil
 }
 
@@ -94,12 +115,28 @@ func (r *RoadmapRepository) GetRoadmap(
 	roadmapID uuid.UUID,
 	userID uuid.UUID,
 ) (domain.Roadmap, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	defer tx.Rollback(ctx)
 	query := `
 		SELECT id, user_id, title, description, created_at, updated_at
 		FROM roadmaps
 		WHERE id = $1 AND user_id = $2
 	`
-	return scanRoadmap(r.pool.QueryRow(ctx, query, roadmapID, userID))
+	roadmap, err := scanRoadmap(tx.QueryRow(ctx, query, roadmapID, userID))
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	roadmap.Progress, err = roadmapProgress(ctx, tx, roadmapID)
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Roadmap{}, err
+	}
+	return roadmap, nil
 }
 
 func (r *RoadmapRepository) CreateRoadmap(
@@ -141,6 +178,10 @@ func (r *RoadmapRepository) UpdateRoadmap(
 		if err != nil {
 			return domain.Roadmap{}, err
 		}
+	}
+	roadmap.Progress, err = roadmapProgress(ctx, tx, roadmapID)
+	if err != nil {
+		return domain.Roadmap{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Roadmap{}, err

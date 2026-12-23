@@ -103,6 +103,7 @@ type roadmapJSON struct {
 	ID          uuid.UUID `json:"id"`
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
+	Progress    float64   `json:"progress"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -114,6 +115,8 @@ type topicJSON struct {
 	Title       string     `json:"title"`
 	Description *string    `json:"description"`
 	Status      *string    `json:"status"`
+	Progress    float64    `json:"progress"`
+	Available   bool       `json:"available"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
@@ -140,12 +143,12 @@ func decodeResource[T any](t *testing.T, data []byte, fields ...string) T {
 
 func readRoadmap(t *testing.T, data []byte) roadmapJSON {
 	t.Helper()
-	return decodeResource[roadmapJSON](t, data, "id", "title", "description", "created_at", "updated_at")
+	return decodeResource[roadmapJSON](t, data, "id", "title", "description", "progress", "created_at", "updated_at")
 }
 
 func readTopic(t *testing.T, data []byte) topicJSON {
 	t.Helper()
-	return decodeResource[topicJSON](t, data, "id", "roadmap_id", "parent_id", "title", "description", "status", "created_at", "updated_at")
+	return decodeResource[topicJSON](t, data, "id", "roadmap_id", "parent_id", "title", "description", "status", "progress", "available", "created_at", "updated_at")
 }
 
 func TestRoadmapCRUDContract(t *testing.T) {
