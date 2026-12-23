@@ -40,6 +40,8 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 		return writeError(c, fiber.StatusConflict, "DEPENDENCY_CYCLE", "The dependency would introduce a directed cycle.")
 	case errors.Is(err, application.ErrTopicNotLeaf):
 		return writeError(c, fiber.StatusConflict, "TOPIC_NOT_LEAF", "Only leaf topics have editable learning statuses.")
+	case errors.Is(err, application.ErrTopicHasDependencies):
+		return writeError(c, fiber.StatusConflict, "TOPIC_HAS_DEPENDENCIES", "Remove the topic's prerequisite and dependent relationships before moving it.")
 	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound), errors.Is(err, application.ErrDependencyNotFound):
 		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:

@@ -446,6 +446,9 @@ paths:
         resources and learning statuses are kept. If the destination is a leaf topic, its learning status
         is removed. If the former parent has no remaining children, it becomes a leaf topic with status
         not_started. Moving a topic to its current parent is a no-op that returns the unchanged topic.
+        Changing the parent is rejected if the moved topic participates in any dependency as prerequisite
+        or dependent. Internal dependencies between descendants are preserved. The destination depth plus
+        the moved subtree height must not exceed three levels; self and descendant destinations are prohibited.
         The operation is atomic and serialized with other hierarchy and dependency changes in the same
         roadmap (roadmap-level lock); progress and availability are recalculated. 409 error codes are
         HIERARCHY_DEPTH_EXCEEDED, HIERARCHY_CYCLE, TOPIC_HAS_DEPENDENCIES and ROADMAP_MISMATCH.

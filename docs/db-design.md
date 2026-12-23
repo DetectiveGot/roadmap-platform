@@ -72,6 +72,8 @@ The hierarchy is represented using a self-referencing foreign key on `parent_id`
 
 Nested topic creation acquires the owned roadmap row lock before reading the proposed parent's ancestry. Every ancestor must belong to that same roadmap, and the new topic must fit within the three-level limit. The new topic starts with status Not Started. The first child clears the parent's learning status and advances its `updated_at`; later children preserve an already-derived parent's status and timestamp. The parent conversion, child insertion and roadmap activity update commit together. Deletion restores Not Started when the final child is removed under the same roadmap lock.
 
+Topic movement acquires the same roadmap row lock and checks the current destination ancestry and moved subtree height. A same-parent request returns the unchanged topic, even when it has dependencies. An actual move is rejected when the moved topic participates in any dependency; internal descendant edges retain their sibling relationships. The move updates only the moved topic's parent reference and timestamp, plus the learning status and timestamp of a destination or former parent if its leaf/parent role changes. These updates and the roadmap activity timestamp commit together. Descendant records, attached learning data and creation-date ordering are preserved, and derived progress and availability are evaluated using the resulting hierarchy.
+
 ### 4.4 Knowledge Dependencies
 
 - Each dependency connects one prerequisite topic to one dependent topic.

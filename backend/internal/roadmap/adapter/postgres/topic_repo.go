@@ -97,17 +97,8 @@ func (r *TopicRepository) CreateTopic(
 		}
 		// Receiving a first child converts a leaf to a derived-status parent.
 		// Leave an already derived parent unchanged when adding further children.
-		err = tx.QueryRow(ctx, `
-			UPDATE topics p
-			SET status = NULL,
-				updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp())
-			WHERE p.id = $1 AND p.roadmap_id = $2
-			  AND (p.status IS NOT NULL OR NOT EXISTS (
-			      SELECT 1 FROM topics child WHERE child.parent_id = p.id
-			  ))
-			RETURNING updated_at
-		`, *topic.ParentID, roadmap.ID).Scan(&parentUpdatedAt)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		parentUpdatedAt, err = clearParentStatus(ctx, tx, roadmap.ID, *topic.ParentID)
+		if err != nil {
 			return domain.Topic{}, err
 		}
 	}
@@ -338,24 +329,11 @@ func (r *TopicRepository) DeleteTopic(
 	activityAt := deletedTopic.UpdatedAt
 	// Restore the parent to a leaf topic if its last child was deleted.
 	if deletedTopic.ParentID != nil {
-		var updatedAt time.Time
-		err = tx.QueryRow(ctx, `
-            UPDATE topics p
-            SET status = 'not_started',
-                updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp())
-            WHERE p.id = $1
-              AND p.roadmap_id = $2
-              AND NOT EXISTS (
-                  SELECT 1 FROM topics child
-                  WHERE child.parent_id = p.id
-              )
-            RETURNING updated_at
-        `, *deletedTopic.ParentID, roadmapID).Scan(&updatedAt)
-
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		updatedAt, err := restoreParentStatus(ctx, tx, roadmapID, *deletedTopic.ParentID)
+		if err != nil {
 			return domain.Topic{}, err
 		}
-		if err == nil && updatedAt.After(activityAt) {
+		if updatedAt.After(activityAt) {
 			activityAt = updatedAt
 		}
 	}

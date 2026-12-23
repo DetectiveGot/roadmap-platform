@@ -31,6 +31,7 @@ func RouteHandler(
 	topics.Get("/:topic_id", topicHandler.GetTopic)
 	topics.Patch("/:topic_id", topicHandler.UpdateTopic)
 	topics.Delete("/:topic_id", topicHandler.DeleteTopic)
+	topics.Post("/:topic_id/move", topicHandler.MoveTopic)
 	topics.Patch("/:topic_id/status", topicHandler.UpdateLearningStatus)
 	topics.Get("/:topic_id/progress", topicHandler.GetTopicProgress)
 	topics.Get("/:topic_id/availability", topicHandler.GetTopicAvailability)

@@ -75,6 +75,10 @@ func evaluatedTopic(ctx context.Context, tx pgx.Tx, roadmapID, topicID uuid.UUID
 	if err != nil {
 		return domain.Topic{}, err
 	}
+	return findTopic(topics, topicID)
+}
+
+func findTopic(topics []domain.Topic, topicID uuid.UUID) (domain.Topic, error) {
 	for _, topic := range topics {
 		if topic.ID == topicID {
 			return topic, nil
