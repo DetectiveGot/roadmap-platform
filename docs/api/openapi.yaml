@@ -484,6 +484,7 @@ paths:
         - Dependencies
       summary: Retrieve all dependencies in a roadmap
       operationId: listDependencies
+      description: Returns every dependency within the owned roadmap, including an empty array when none exist.
       responses:
         "200":
           description: Success.
@@ -493,6 +494,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Dependency"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -506,7 +509,10 @@ paths:
       operationId: createDependency
       description:
         Topics must exist in the same owned roadmap, be siblings, and form a distinct, non-duplicate
-        edge that introduces no directed cycle.
+        edge that introduces no directed cycle. Top-level topics are siblings. Missing or unowned
+        topics or roadmaps return 404. Conflict codes are ROADMAP_MISMATCH, SELF_DEPENDENCY,
+        DEPENDENCY_NOT_SIBLINGS, DEPENDENCY_ALREADY_EXISTS and DEPENDENCY_CYCLE. Validation and
+        creation are atomic with the roadmap activity update.
       requestBody:
         required: true
         content:
@@ -544,11 +550,16 @@ paths:
         - Dependencies
       summary: Remove a prerequisite relationship
       operationId: deleteDependency
+      description:
+        Removes the specified dependency from the owned roadmap and records roadmap activity atomically.
+        Missing or unowned relationships return 404. Availability evaluation is deferred until FR-16 is implemented.
       parameters:
         - $ref: "#/components/parameters/mutationOrigin"
       responses:
         "204":
           description: Success. No response body.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

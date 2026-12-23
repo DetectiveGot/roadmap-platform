@@ -40,3 +40,17 @@ func toTopicResponse(topic domain.Topic) topicResponse {
 		CreatedAt: topic.CreatedAt, UpdatedAt: topic.UpdatedAt,
 	}
 }
+
+type dependencyResponse struct {
+	PrerequisiteID uuid.UUID `json:"prerequisite_id"`
+	DependentID    uuid.UUID `json:"dependent_id"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+func toDependencyResponse(dependency domain.Dependency) dependencyResponse {
+	return dependencyResponse{
+		PrerequisiteID: dependency.PrerequisiteID,
+		DependentID:    dependency.DependentID,
+		CreatedAt:      dependency.CreatedAt,
+	}
+}

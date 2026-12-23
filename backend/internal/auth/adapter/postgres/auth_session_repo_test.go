@@ -85,6 +85,7 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	roadmaphttp.RouteHandler(api,
 		roadmaphttp.NewHandler(roadmapapp.NewRoadmapService(roadmaps)),
 		roadmaphttp.NewTopicHandler(roadmapapp.NewTopicService(topics)),
+		roadmaphttp.NewDependencyHandler(roadmapapp.NewDependencyService(roadmappostgres.NewDependencyRepository(pool))),
 		authHandler.AuthMiddleware,
 	)
 

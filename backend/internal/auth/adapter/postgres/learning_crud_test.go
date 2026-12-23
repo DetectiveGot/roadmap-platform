@@ -55,6 +55,7 @@ func newCRUDFixture(t *testing.T) crudFixture {
 	roadmaphttp.RouteHandler(api,
 		roadmaphttp.NewHandler(roadmapapp.NewRoadmapService(roadmappostgres.NewRoadmapRepository(pool))),
 		roadmaphttp.NewTopicHandler(roadmapapp.NewTopicService(roadmappostgres.NewTopicRepository(pool))),
+		roadmaphttp.NewDependencyHandler(roadmapapp.NewDependencyService(roadmappostgres.NewDependencyRepository(pool))),
 		handler.AuthMiddleware,
 	)
 	return crudFixture{app: app, pool: pool, ownerID: owner.ID, ownerToken: ownerCredentials.AccessToken, otherToken: otherCredentials.AccessToken}
