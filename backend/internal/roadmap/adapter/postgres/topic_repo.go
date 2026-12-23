@@ -61,15 +61,19 @@ func lockTopicRoadmap(ctx context.Context, tx pgx.Tx, userID, topicID uuid.UUID)
 	return roadmapID, err
 }
 
+const ownedTopicQuery = `
+    SELECT t.id, t.roadmap_id, t.parent_id, t.title,
+           t.description, t.status, t.created_at, t.updated_at
+    FROM topics t
+    JOIN roadmaps r ON r.id = t.roadmap_id
+    WHERE t.id = $1 AND r.user_id = $2
+`
+
 func (r *TopicRepository) CreateTopic(
 	ctx context.Context,
 	userID uuid.UUID,
 	topic domain.Topic,
 ) (domain.Topic, error) {
-	if topic.ParentID != nil {
-		return domain.Topic{}, application.ErrInvalidTopicParent
-	}
-
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return domain.Topic{}, err
@@ -81,19 +85,50 @@ func (r *TopicRepository) CreateTopic(
 		return domain.Topic{}, err
 	}
 
+	var parentUpdatedAt time.Time
+	if topic.ParentID != nil {
+		// All ancestry reads happen after locking the owned roadmap. A parent in
+		// another user's roadmap is indistinguishable from a missing parent.
+		err := application.ValidateTopicParent(roadmap.ID, *topic.ParentID, func(id uuid.UUID) (domain.Topic, error) {
+			return scanTopic(tx.QueryRow(ctx, ownedTopicQuery, id, userID))
+		})
+		if err != nil {
+			return domain.Topic{}, err
+		}
+		// Receiving a first child converts a leaf to a derived-status parent.
+		// Leave an already derived parent unchanged when adding further children.
+		err = tx.QueryRow(ctx, `
+			UPDATE topics p
+			SET status = NULL,
+				updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp())
+			WHERE p.id = $1 AND p.roadmap_id = $2
+			  AND (p.status IS NOT NULL OR NOT EXISTS (
+			      SELECT 1 FROM topics child WHERE child.parent_id = p.id
+			  ))
+			RETURNING updated_at
+		`, *topic.ParentID, roadmap.ID).Scan(&parentUpdatedAt)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return domain.Topic{}, err
+		}
+	}
+
 	createdTopic, err := scanTopic(tx.QueryRow(ctx, `
         INSERT INTO topics (
-            roadmap_id, title, description, status, created_at, updated_at
+            roadmap_id, parent_id, title, description, status, created_at, updated_at
         )
-        VALUES ($1, $2, $3, 'not_started', statement_timestamp(), statement_timestamp())
+        VALUES ($1, $2, $3, $4, 'not_started', statement_timestamp(), statement_timestamp())
         RETURNING id, roadmap_id, parent_id, title,
                   description, status, created_at, updated_at
-    `, roadmap.ID, topic.Title, topic.Description))
+    `, roadmap.ID, topic.ParentID, topic.Title, topic.Description))
 
 	if err != nil {
 		return domain.Topic{}, err
 	}
-	if err := touchRoadmap(ctx, tx, roadmap.ID, userID, createdTopic.UpdatedAt); err != nil {
+	activityAt := createdTopic.UpdatedAt
+	if parentUpdatedAt.After(activityAt) {
+		activityAt = parentUpdatedAt
+	}
+	if err := touchRoadmap(ctx, tx, roadmap.ID, userID, activityAt); err != nil {
 		return domain.Topic{}, err
 	}
 
@@ -173,16 +208,8 @@ func (r *TopicRepository) GetTopic(
 	userID uuid.UUID,
 	topicID uuid.UUID,
 ) (domain.Topic, error) {
-	query := `
-        SELECT t.id, t.roadmap_id, t.parent_id, t.title,
-               t.description, t.status, t.created_at, t.updated_at
-        FROM topics t
-        JOIN roadmaps r ON r.id = t.roadmap_id
-        WHERE t.id = $1 AND r.user_id = $2
-    `
-
 	return scanTopic(
-		r.pool.QueryRow(ctx, query, topicID, userID),
+		r.pool.QueryRow(ctx, ownedTopicQuery, topicID, userID),
 	)
 }
 
