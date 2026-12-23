@@ -60,6 +60,7 @@ type TopicRepository interface {
 		patch MetadataPatch,
 	) (domain.Topic, error)
 	UpdateLearningStatus(ctx context.Context, userID, topicID uuid.UUID, status domain.LearningStatus) (domain.Topic, error)
+	MoveTopic(ctx context.Context, userID, topicID uuid.UUID, parentID *uuid.UUID) (domain.Topic, error)
 
 	DeleteTopic(
 		ctx context.Context,

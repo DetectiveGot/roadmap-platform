@@ -74,6 +74,10 @@ func (s *TopicService) UpdateLearningStatus(ctx context.Context, userID, topicID
 	return s.topics.UpdateLearningStatus(ctx, userID, topicID, status)
 }
 
+func (s *TopicService) MoveTopic(ctx context.Context, userID, topicID uuid.UUID, parentID *uuid.UUID) (domain.Topic, error) {
+	return s.topics.MoveTopic(ctx, userID, topicID, parentID)
+}
+
 func (s *TopicService) GetTopic(
 	ctx context.Context,
 	userID uuid.UUID,

@@ -1,6 +1,8 @@
 package http
 
 import (
+	"encoding/json"
+	"mime"
 	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/application"
@@ -17,6 +19,42 @@ func NewTopicHandler(
 	return &TopicHandler{
 		topicService: topicService,
 	}
+}
+
+func (h *TopicHandler) MoveTopic(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(uuid.UUID)
+	if !ok {
+		return unauthorized(c)
+	}
+	topicID, err := uuid.Parse(c.Params("topic_id"))
+	if err != nil {
+		return invalidRequest(c)
+	}
+	mediaType, _, err := mime.ParseMediaType(c.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return invalidRequest(c)
+	}
+	var fields map[string]*string
+	if err := json.Unmarshal(c.Body(), &fields); err != nil || len(fields) != 1 {
+		return invalidRequest(c)
+	}
+	parent, exists := fields["parent_id"]
+	if !exists {
+		return invalidRequest(c)
+	}
+	var parentID *uuid.UUID
+	if parent != nil {
+		id, err := uuid.Parse(*parent)
+		if err != nil {
+			return invalidRequest(c)
+		}
+		parentID = &id
+	}
+	topic, err := h.topicService.MoveTopic(c.Context(), userID, topicID, parentID)
+	if err != nil {
+		return handleRoadmapError(c, err)
+	}
+	return c.Status(fiber.StatusOK).JSON(toTopicResponse(topic))
 }
 
 func (h *TopicHandler) CreateTopic(c fiber.Ctx) error {
