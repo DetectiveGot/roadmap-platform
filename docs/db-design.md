@@ -22,6 +22,8 @@ The application is responsible for maintaining `updated_at` timestamps when reco
 
 `roadmaps.updated_at` records the most recent activity in the roadmap. It is updated in the same transaction as any change to the roadmap or to its topics, dependencies, learning statuses, notes, or learning resources. The Home page lists roadmaps by this value, newest first.
 
+Roadmap and topic metadata updates merge only supplied fields after acquiring the owned roadmap row lock. A no-op update preserves both timestamps. Actual mutations use database wall-clock time after locking and advance the affected `updated_at` by at least one microsecond, preventing timestamp regression when transactions are scheduled out of order. Topic mutations record roadmap activity atomically, including deletion and any leaf-status restoration.
+
 ## 3. Database Tables
 
 | Table              | Responsibility                             |

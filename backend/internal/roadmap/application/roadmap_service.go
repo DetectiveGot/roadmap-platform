@@ -48,12 +48,15 @@ func (r *RoadmapService) CreateRoadmap(
 	description *string,
 ) (domain.Roadmap, error) {
 	title = strings.TrimSpace(title)
-	if title == "" {
+	if title == "" || strings.ContainsRune(title, '\x00') {
 		return domain.Roadmap{}, ErrInvalidRoadmapTitle
 	}
+	if !validDescription(description) {
+		return domain.Roadmap{}, ErrInvalidMetadata
+	}
 	roadmap := domain.Roadmap{
-		UserID: userID,
-		Title: title,
+		UserID:      userID,
+		Title:       title,
 		Description: description,
 	}
 	createdRoadmap, err := r.roadmaps.CreateRoadmap(
@@ -70,28 +73,13 @@ func (r *RoadmapService) UpdateRoadmap(
 	ctx context.Context,
 	userID uuid.UUID,
 	roadmapID uuid.UUID,
-	title string,
-	description *string,
+	patch MetadataPatch,
 ) (domain.Roadmap, error) {
-	title = strings.TrimSpace(title)
-	if title == "" {
-		return domain.Roadmap{}, ErrInvalidRoadmapTitle
-	}
-	roadmap := domain.Roadmap{
-		ID: roadmapID,
-		UserID: userID,
-		Title: title,
-		Description: description,
-	}
-	updatedRoadmap, err := r.roadmaps.UpdateRoadmap(
-		ctx,
-		userID,
-		roadmap,
-	)
+	patch, err := normalizeMetadataPatch(patch, ErrInvalidRoadmapTitle)
 	if err != nil {
 		return domain.Roadmap{}, err
 	}
-	return updatedRoadmap, nil
+	return r.roadmaps.UpdateRoadmap(ctx, userID, roadmapID, patch)
 }
 
 func (r *RoadmapService) DeleteRoadmap(

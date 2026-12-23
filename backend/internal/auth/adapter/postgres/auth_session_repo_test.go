@@ -130,13 +130,13 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	}
 
 	data := request(t, http.MethodGet, "/roadmaps", "", credentials.AccessToken, http.StatusOK)
-	var list struct {
-		Data []roadmapdomain.Roadmap
+	var list []struct {
+		ID uuid.UUID `json:"id"`
 	}
 	if err := json.Unmarshal(data, &list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Data) != 1 || list.Data[0].ID != roadmap.ID || list.Data[0].UserID != user.ID {
+	if len(list) != 1 || list[0].ID != roadmap.ID {
 		t.Fatal("authenticated roadmap listing must contain only the owner's roadmap")
 	}
 
@@ -154,8 +154,8 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 		{http.MethodPost, topicsPath, `{"title":"New topic"}`, http.StatusCreated},
 		{http.MethodGet, topicPath, "", http.StatusOK},
 		{http.MethodPatch, topicPath, `{"title":"Updated topic"}`, http.StatusOK},
-		{http.MethodDelete, topicPath, "", http.StatusOK},
-		{http.MethodDelete, roadmapPath, "", http.StatusOK},
+		{http.MethodDelete, topicPath, "", http.StatusNoContent},
+		{http.MethodDelete, roadmapPath, "", http.StatusNoContent},
 	}
 	for _, req := range requests {
 		request(t, req.method, req.path, req.body, credentials.AccessToken, req.status)
