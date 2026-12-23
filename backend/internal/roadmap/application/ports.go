@@ -74,3 +74,14 @@ type DependencyRepository interface {
 	CreateDependency(ctx context.Context, userID, roadmapID, prerequisiteID, dependentID uuid.UUID) (domain.Dependency, error)
 	DeleteDependency(ctx context.Context, userID, roadmapID, prerequisiteID, dependentID uuid.UUID) error
 }
+
+type WorkspaceRepository interface {
+	GetNote(ctx context.Context, userID, topicID uuid.UUID) (domain.Note, error)
+	PutNote(ctx context.Context, userID, topicID uuid.UUID, content string) (domain.Note, bool, error)
+	DeleteNote(ctx context.Context, userID, topicID uuid.UUID) error
+	ListResources(ctx context.Context, userID, topicID uuid.UUID) ([]domain.LearningResource, error)
+	GetResource(ctx context.Context, userID, resourceID uuid.UUID) (domain.LearningResource, error)
+	CreateResource(ctx context.Context, userID, topicID uuid.UUID, title, url string) (domain.LearningResource, error)
+	UpdateResource(ctx context.Context, userID, resourceID uuid.UUID, patch ResourcePatch) (domain.LearningResource, error)
+	DeleteResource(ctx context.Context, userID, resourceID uuid.UUID) error
+}

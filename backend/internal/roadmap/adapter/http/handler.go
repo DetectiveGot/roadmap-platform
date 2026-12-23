@@ -22,7 +22,7 @@ func NewHandler(
 
 func handleRoadmapError(c fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, application.ErrInvalidRoadmapTitle), errors.Is(err, application.ErrInvalidTopicTitle), errors.Is(err, application.ErrInvalidMetadata), errors.Is(err, application.ErrInvalidLearningStatus):
+	case errors.Is(err, application.ErrInvalidRoadmapTitle), errors.Is(err, application.ErrInvalidTopicTitle), errors.Is(err, application.ErrInvalidMetadata), errors.Is(err, application.ErrInvalidLearningStatus), errors.Is(err, application.ErrInvalidNote), errors.Is(err, application.ErrInvalidResource):
 		return invalidRequest(c)
 	case errors.Is(err, application.ErrRoadmapMismatch):
 		return writeError(c, fiber.StatusConflict, "ROADMAP_MISMATCH", "The topics must belong to the requested roadmap.")
@@ -42,7 +42,7 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 		return writeError(c, fiber.StatusConflict, "TOPIC_NOT_LEAF", "Only leaf topics have editable learning statuses.")
 	case errors.Is(err, application.ErrTopicHasDependencies):
 		return writeError(c, fiber.StatusConflict, "TOPIC_HAS_DEPENDENCIES", "Remove the topic's prerequisite and dependent relationships before moving it.")
-	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound), errors.Is(err, application.ErrDependencyNotFound):
+	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound), errors.Is(err, application.ErrDependencyNotFound), errors.Is(err, application.ErrNoteNotFound), errors.Is(err, application.ErrResourceNotFound):
 		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:
 		return writeError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")

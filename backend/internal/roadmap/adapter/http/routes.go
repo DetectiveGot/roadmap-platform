@@ -7,6 +7,7 @@ func RouteHandler(
 	handler *Handler,
 	topicHandler *TopicHandler,
 	dependencyHandler *DependencyHandler,
+	workspaceHandler *WorkspaceHandler,
 	authMiddleware fiber.Handler,
 ) {
 	roadmaps := router.Group("/roadmaps", authMiddleware)
@@ -35,4 +36,14 @@ func RouteHandler(
 	topics.Patch("/:topic_id/status", topicHandler.UpdateLearningStatus)
 	topics.Get("/:topic_id/progress", topicHandler.GetTopicProgress)
 	topics.Get("/:topic_id/availability", topicHandler.GetTopicAvailability)
+	topics.Get("/:topic_id/note", workspaceHandler.GetNote)
+	topics.Put("/:topic_id/note", workspaceHandler.PutNote)
+	topics.Delete("/:topic_id/note", workspaceHandler.DeleteNote)
+	topics.Get("/:topic_id/resources", workspaceHandler.ListResources)
+	topics.Post("/:topic_id/resources", workspaceHandler.CreateResource)
+
+	resources := router.Group("/resources", authMiddleware)
+	resources.Get("/:resource_id", workspaceHandler.GetResource)
+	resources.Patch("/:resource_id", workspaceHandler.UpdateResource)
+	resources.Delete("/:resource_id", workspaceHandler.DeleteResource)
 }

@@ -7,6 +7,30 @@ import (
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/domain"
 )
 
+type noteResponse struct {
+	TopicID   uuid.UUID `json:"topic_id"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func toNoteResponse(note domain.Note) noteResponse {
+	return noteResponse{TopicID: note.TopicID, Content: note.Content, CreatedAt: note.CreatedAt, UpdatedAt: note.UpdatedAt}
+}
+
+type resourceResponse struct {
+	ID        uuid.UUID `json:"id"`
+	TopicID   uuid.UUID `json:"topic_id"`
+	Title     string    `json:"title"`
+	URL       string    `json:"url"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func toResourceResponse(resource domain.LearningResource) resourceResponse {
+	return resourceResponse{ID: resource.ID, TopicID: resource.TopicID, Title: resource.Title, URL: resource.URL, CreatedAt: resource.CreatedAt, UpdatedAt: resource.UpdatedAt}
+}
+
 type roadmapResponse struct {
 	ID          uuid.UUID `json:"id"`
 	Title       string    `json:"title"`
