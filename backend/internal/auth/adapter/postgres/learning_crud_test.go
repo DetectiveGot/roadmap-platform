@@ -60,7 +60,7 @@ func newCRUDFixture(t *testing.T) crudFixture {
 	return crudFixture{app: app, pool: pool, ownerID: owner.ID, ownerToken: ownerCredentials.AccessToken, otherToken: otherCredentials.AccessToken}
 }
 
-func (f crudFixture) request(t *testing.T, token, method, path, body string, status int) []byte {
+func (f crudFixture) request(t *testing.T, token, method, path, body string, status int, errorCode ...string) []byte {
 	t.Helper()
 	req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Origin", crudOrigin)
@@ -87,7 +87,10 @@ func (f crudFixture) request(t *testing.T, token, method, path, body string, sta
 	}
 	if status >= 400 {
 		var problem struct{ Code, Message string }
-		wantCode := map[int]string{400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "CSRF_REJECTED", 404: "NOT_FOUND"}[status]
+		wantCode := map[int]string{400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "CSRF_REJECTED", 404: "NOT_FOUND", 500: "INTERNAL_ERROR"}[status]
+		if len(errorCode) > 0 {
+			wantCode = errorCode[0]
+		}
 		if err := json.Unmarshal(data, &problem); err != nil || problem.Code != wantCode || problem.Message == "" {
 			t.Fatalf("expected structured %s error", wantCode)
 		}
@@ -265,7 +268,7 @@ func TestTopicCRUDAndRoadmapActivity(t *testing.T) {
 	}
 	activity = getRoadmap()
 
-	for _, body := range []string{`{}`, `{"title":null}`, `{"title":"  "}`, `{"title":"valid","description":false}`, `{"title":"valid","parent_id":"bad-id"}`, `{"title":"valid","parent_id":"` + created.ID.String() + `"}`, `{"title":"valid","status":"completed"}`, `{"title":"valid","roadmap_id":"ignored"}`} {
+	for _, body := range []string{`{}`, `{"title":null}`, `{"title":"  "}`, `{"title":"valid","description":false}`, `{"title":"valid","parent_id":"bad-id"}`, `{"title":"valid","status":"completed"}`, `{"title":"valid","roadmap_id":"ignored"}`} {
 		f.request(t, f.ownerToken, http.MethodPost, path, body, http.StatusBadRequest)
 	}
 	for _, body := range []string{`{}`, `{"title":null}`, `{"parent_id":null}`, `{"status":"completed"}`, `{"description":true}`, `{"available":true}`} {

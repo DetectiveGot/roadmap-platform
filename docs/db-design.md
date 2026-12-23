@@ -70,6 +70,8 @@ Roadmap and topic metadata updates merge only supplied fields after acquiring th
 
 The hierarchy is represented using a self-referencing foreign key on `parent_id`.
 
+Nested topic creation acquires the owned roadmap row lock before reading the proposed parent's ancestry. Every ancestor must belong to that same roadmap, and the new topic must fit within the three-level limit. The new topic starts with status Not Started. The first child clears the parent's learning status and advances its `updated_at`; later children preserve an already-derived parent's status and timestamp. The parent conversion, child insertion and roadmap activity update commit together. Deletion restores Not Started when the final child is removed under the same roadmap lock.
+
 ### 4.4 Knowledge Dependencies
 
 - Each dependency connects one prerequisite topic to one dependent topic.

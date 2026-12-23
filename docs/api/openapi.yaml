@@ -323,9 +323,12 @@ paths:
       summary: Create a topic or subtopic
       operationId: createTopic
       description:
-        Omitted or null parent_id creates a top-level topic. Validate ownership, same-roadmap
-        parent and maximum depth when nested topic creation is implemented. New leaf status is not_started.
-        Phase 3 supports top-level creation only and rejects non-null parent_id with 400.
+        Omitted or null parent_id creates a top-level topic. A non-null parent_id creates a child
+        of an existing owned topic in the same roadmap. The resulting hierarchy may have at most
+        three levels, excluding the roadmap. New leaf status is not_started. Creating the first child
+        clears the parent's stored learning status and updates its timestamp atomically with the child
+        and roadmap activity. Missing or unowned parents return 404. Conflict codes are
+        ROADMAP_MISMATCH, HIERARCHY_DEPTH_EXCEEDED and HIERARCHY_CYCLE.
       requestBody:
         required: true
         content:
@@ -1041,7 +1044,7 @@ components:
       additionalProperties: false
     Topic:
       type: object
-      description: Phase 3 CRUD responses omit progress and available until progress and prerequisite evaluation are implemented. Both fields remain required MVP functionality under FR-14 and FR-16.
+      description: Current CRUD and hierarchy responses omit progress and available until progress and prerequisite evaluation are implemented. Both fields remain required MVP functionality under FR-14 and FR-16.
       properties:
         id:
           type: string
@@ -1054,6 +1057,7 @@ components:
             - string
             - "null"
           format: uuid
+          description: Parent topic identifier in the same owned roadmap, or null for a top-level topic.
         title:
           type: string
           minLength: 1
@@ -1106,6 +1110,7 @@ components:
             - string
             - "null"
           format: uuid
+          description: Optional parent in the same owned roadmap. Omit or supply null to create a top-level topic.
       required:
         - title
       additionalProperties: false

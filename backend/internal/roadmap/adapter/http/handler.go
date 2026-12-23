@@ -24,8 +24,12 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, application.ErrInvalidRoadmapTitle), errors.Is(err, application.ErrInvalidTopicTitle), errors.Is(err, application.ErrInvalidMetadata):
 		return invalidRequest(c)
-	case errors.Is(err, application.ErrInvalidTopicParent):
-		return writeError(c, fiber.StatusBadRequest, "INVALID_REQUEST", "parent_id must be omitted or null until nested topic creation is available.")
+	case errors.Is(err, application.ErrRoadmapMismatch):
+		return writeError(c, fiber.StatusConflict, "ROADMAP_MISMATCH", "The parent topic must belong to the same roadmap.")
+	case errors.Is(err, application.ErrHierarchyDepthExceeded):
+		return writeError(c, fiber.StatusConflict, "HIERARCHY_DEPTH_EXCEEDED", "Topics may be nested up to three levels.")
+	case errors.Is(err, application.ErrHierarchyCycle):
+		return writeError(c, fiber.StatusConflict, "HIERARCHY_CYCLE", "Circular topic hierarchy relationships are prohibited.")
 	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound):
 		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:
