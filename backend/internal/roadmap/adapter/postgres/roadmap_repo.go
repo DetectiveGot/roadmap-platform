@@ -2,9 +2,13 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"time"
 	"uuid"
 
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/application"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,15 +22,53 @@ func NewRoadmapRepository(pool *pgxpool.Pool) *RoadmapRepository {
 	}
 }
 
+func scanRoadmap(row pgx.Row) (domain.Roadmap, error) {
+	var roadmap domain.Roadmap
+	err := row.Scan(&roadmap.ID, &roadmap.UserID, &roadmap.Title, &roadmap.Description, &roadmap.CreatedAt, &roadmap.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Roadmap{}, application.ErrRoadmapNotFound
+	}
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	return roadmap, nil
+}
+
+func lockOwnedRoadmap(ctx context.Context, tx pgx.Tx, roadmapID, userID uuid.UUID) (domain.Roadmap, error) {
+	return scanRoadmap(tx.QueryRow(ctx, `
+		SELECT id, user_id, title, description, created_at, updated_at
+		FROM roadmaps
+		WHERE id = $1 AND user_id = $2
+		FOR UPDATE
+	`, roadmapID, userID))
+}
+
+// Record activity after the roadmap row has been locked. The timestamp also
+// covers any modified topic and advances at PostgreSQL's microsecond precision.
+func touchRoadmap(ctx context.Context, tx pgx.Tx, roadmapID, userID uuid.UUID, activityAt time.Time) error {
+	result, err := tx.Exec(ctx, `
+		UPDATE roadmaps
+		SET updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp(), $3)
+		WHERE id = $1 AND user_id = $2
+	`, roadmapID, userID, activityAt)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return application.ErrRoadmapNotFound
+	}
+	return nil
+}
+
 func (r *RoadmapRepository) GetRoadmaps(
-	ctx context.Context, 
+	ctx context.Context,
 	userID uuid.UUID,
 ) ([]domain.Roadmap, error) {
 	query := `
 		SELECT id, user_id, title, description, created_at, updated_at
 		FROM roadmaps
 		WHERE user_id = $1
-		ORDER BY updated_at DESC
+		ORDER BY updated_at DESC, id
 	`
 	rows, err := r.pool.Query(ctx, query, userID)
 	if err != nil {
@@ -35,15 +77,7 @@ func (r *RoadmapRepository) GetRoadmaps(
 	defer rows.Close()
 	roadmaps := make([]domain.Roadmap, 0)
 	for rows.Next() {
-		var roadmap domain.Roadmap
-		err := rows.Scan(
-			&roadmap.ID,
-			&roadmap.UserID,
-			&roadmap.Title,
-			&roadmap.Description,
-			&roadmap.CreatedAt,
-			&roadmap.UpdatedAt,
-		)
+		roadmap, err := scanRoadmap(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -65,19 +99,7 @@ func (r *RoadmapRepository) GetRoadmap(
 		FROM roadmaps
 		WHERE id = $1 AND user_id = $2
 	`
-	var roadmap domain.Roadmap
-	err := r.pool.QueryRow(ctx, query, roadmapID, userID).Scan(
-		&roadmap.ID,
-		&roadmap.UserID,
-		&roadmap.Title,
-		&roadmap.Description,
-		&roadmap.CreatedAt,
-		&roadmap.UpdatedAt,
-	)
-	if err != nil {
-		return domain.Roadmap{}, err
-	}
-	return roadmap, nil
+	return scanRoadmap(r.pool.QueryRow(ctx, query, roadmapID, userID))
 }
 
 func (r *RoadmapRepository) CreateRoadmap(
@@ -89,47 +111,41 @@ func (r *RoadmapRepository) CreateRoadmap(
 		VALUES ($1, $2, $3)
 		RETURNING id, user_id, title, description, created_at, updated_at
 	`
-	var createdRoadmap domain.Roadmap
-	err := r.pool.QueryRow(ctx, query, roadmap.UserID, roadmap.Title, roadmap.Description).Scan(
-		&createdRoadmap.ID,
-		&createdRoadmap.UserID,
-		&createdRoadmap.Title,
-		&createdRoadmap.Description,
-		&createdRoadmap.CreatedAt,
-		&createdRoadmap.UpdatedAt,
-	)
-	if err != nil {
-		return domain.Roadmap{}, err
-	}
-	return createdRoadmap, nil
+	return scanRoadmap(r.pool.QueryRow(ctx, query, roadmap.UserID, roadmap.Title, roadmap.Description))
 }
 
 func (r *RoadmapRepository) UpdateRoadmap(
 	ctx context.Context,
 	userID uuid.UUID,
-	roadmap domain.Roadmap,
+	roadmapID uuid.UUID,
+	patch application.MetadataPatch,
 ) (domain.Roadmap, error) {
-	query := `
-		UPDATE roadmaps
-		SET title = $1,
-			description = $2,
-			updated_at = now()
-		WHERE id = $3 AND user_id = $4
-		RETURNING id, user_id, title, description, created_at, updated_at
-	`
-	var updatedRoadmap domain.Roadmap
-	err := r.pool.QueryRow(ctx, query, roadmap.Title, roadmap.Description, roadmap.ID, userID).Scan(
-		&updatedRoadmap.ID,
-		&updatedRoadmap.UserID,
-		&updatedRoadmap.Title,
-		&updatedRoadmap.Description,
-		&updatedRoadmap.CreatedAt,
-		&updatedRoadmap.UpdatedAt,
-	)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return domain.Roadmap{}, err
 	}
-	return updatedRoadmap, nil
+	defer tx.Rollback(ctx)
+	roadmap, err := lockOwnedRoadmap(ctx, tx, roadmapID, userID)
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	title, description, changed := patch.Apply(roadmap.Title, roadmap.Description)
+	if changed {
+		roadmap, err = scanRoadmap(tx.QueryRow(ctx, `
+			UPDATE roadmaps
+			SET title = $1, description = $2,
+				updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp())
+			WHERE id = $3 AND user_id = $4
+			RETURNING id, user_id, title, description, created_at, updated_at
+		`, title, description, roadmapID, userID))
+		if err != nil {
+			return domain.Roadmap{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Roadmap{}, err
+	}
+	return roadmap, nil
 }
 
 func (r *RoadmapRepository) DeleteRoadmap(
@@ -142,17 +158,5 @@ func (r *RoadmapRepository) DeleteRoadmap(
 		WHERE id = $1 AND user_id = $2
 		RETURNING id, user_id, title, description, created_at, updated_at
 	`
-	var roadmap domain.Roadmap
-	err := r.pool.QueryRow(ctx, query, roadmapID, userID).Scan(
-		&roadmap.ID,
-		&roadmap.UserID,
-		&roadmap.Title,
-		&roadmap.Description,
-		&roadmap.CreatedAt,
-		&roadmap.UpdatedAt,
-	)
-	if err != nil {
-		return domain.Roadmap{}, err
-	}
-	return roadmap, nil
+	return scanRoadmap(r.pool.QueryRow(ctx, query, roadmapID, userID))
 }

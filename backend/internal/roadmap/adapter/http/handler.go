@@ -12,11 +12,6 @@ type Handler struct {
 	RoadmapService *application.RoadmapService
 }
 
-type RoadmapRequest struct {
-	Title       string  `json:"title"`
-	Description *string `json:"description"`
-}
-
 func NewHandler(
 	roadmapService *application.RoadmapService,
 ) *Handler {
@@ -27,126 +22,113 @@ func NewHandler(
 
 func handleRoadmapError(c fiber.Ctx, err error) error {
 	switch {
-	case errors.Is(err, application.ErrInvalidRoadmapTitle):
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid roadmap title",
-		})
-
-	case errors.Is(err, application.ErrRoadmapNotFound):
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Roadmap not found",
-		})
-	case errors.Is(err, application.ErrInvalidTopicTitle):
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid topic title",
-		})
-
+	case errors.Is(err, application.ErrInvalidRoadmapTitle), errors.Is(err, application.ErrInvalidTopicTitle), errors.Is(err, application.ErrInvalidMetadata):
+		return invalidRequest(c)
 	case errors.Is(err, application.ErrInvalidTopicParent):
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid topic parent",
-		})
-	case errors.Is(err, application.ErrTopicNotFound):
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Topic not found",
-		})
-
+		return writeError(c, fiber.StatusBadRequest, "INVALID_REQUEST", "parent_id must be omitted or null until nested topic creation is available.")
+	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound):
+		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Internal server error",
-		})
+		return writeError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")
 	}
+}
+
+func writeError(c fiber.Ctx, status int, code, message string) error {
+	return c.Status(status).JSON(fiber.Map{"code": code, "message": message})
+}
+
+func invalidRequest(c fiber.Ctx) error {
+	return writeError(c, fiber.StatusBadRequest, "INVALID_REQUEST", "The request contains invalid fields.")
+}
+
+func unauthorized(c fiber.Ctx) error {
+	return writeError(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Authentication is required or the credentials are invalid.")
 }
 
 func (h *Handler) GetRoadmaps(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	roadmaps, err := h.RoadmapService.GetRoadmaps(c.Context(), userID)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": roadmaps,
-	})
+	response := make([]roadmapResponse, len(roadmaps))
+	for i, roadmap := range roadmaps {
+		response[i] = toRoadmapResponse(roadmap)
+	}
+	return c.Status(fiber.StatusOK).JSON(response)
 }
 
 func (h *Handler) GetRoadmap(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 	roadmap, err := h.RoadmapService.GetRoadmap(c.Context(), roadmapUUID, userID)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": roadmap,
-	})
+	return c.Status(fiber.StatusOK).JSON(toRoadmapResponse(roadmap))
 }
 
 func (h *Handler) CreateRoadmap(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
-	var request RoadmapRequest
-	if err := c.Bind().Body(&request); err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+	request, err := readMetadata(c, false)
+	if err != nil || request.Title == nil {
+		return invalidRequest(c)
 	}
 
-	createdRoadmap, err := h.RoadmapService.CreateRoadmap(c.Context(), userID, request.Title, request.Description)
+	createdRoadmap, err := h.RoadmapService.CreateRoadmap(c.Context(), userID, *request.Title, request.Description)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"data": createdRoadmap,
-	})
+	return c.Status(fiber.StatusCreated).JSON(toRoadmapResponse(createdRoadmap))
 }
 
 func (h *Handler) UpdateRoadmap(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
-	var request RoadmapRequest
-	if err := c.Bind().Body(&request); err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+	request, err := readMetadata(c, false)
+	if err != nil {
+		return invalidRequest(c)
 	}
 
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
-	updatedRoadmap, err := h.RoadmapService.UpdateRoadmap(c.Context(), userID, roadmapUUID, request.Title, request.Description)
+	updatedRoadmap, err := h.RoadmapService.UpdateRoadmap(c.Context(), userID, roadmapUUID, request.MetadataPatch)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": updatedRoadmap,
-	})
+	return c.Status(fiber.StatusOK).JSON(toRoadmapResponse(updatedRoadmap))
 }
 
 func (h *Handler) DeleteRoadmap(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	roadmapUUID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
-	deletedRoadmap, err := h.RoadmapService.DeleteRoadmap(c.Context(), userID, roadmapUUID)
+	_, err = h.RoadmapService.DeleteRoadmap(c.Context(), userID, roadmapUUID)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": deletedRoadmap,
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }

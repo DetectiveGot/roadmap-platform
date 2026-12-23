@@ -11,12 +11,6 @@ type TopicHandler struct {
 	topicService *application.TopicService
 }
 
-type TopicRequest struct {
-	Title       string  `json:"title"`
-	Description *string `json:"description"`
-	ParentID    *string `json:"parent_id"`
-}
-
 func NewTopicHandler(
 	topicService *application.TopicService,
 ) *TopicHandler {
@@ -28,55 +22,43 @@ func NewTopicHandler(
 func (h *TopicHandler) CreateTopic(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	roadmapID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 
-	var request TopicRequest
-	if err := c.Bind().Body(&request); err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
-	}
-
-	var parentID *uuid.UUID
-
-	if request.ParentID != nil {
-		id, err := uuid.Parse(*request.ParentID)
-		if err != nil {
-			return c.SendStatus(fiber.StatusBadRequest)
-		}
-		parentID = &id
+	request, err := readMetadata(c, true)
+	if err != nil || request.Title == nil {
+		return invalidRequest(c)
 	}
 
 	topic, err := h.topicService.CreateTopic(
 		c.Context(),
 		userID,
 		roadmapID,
-		request.Title,
+		*request.Title,
 		request.Description,
-		parentID,
+		request.ParentID,
 	)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"data": topic,
-	})
+	return c.Status(fiber.StatusCreated).JSON(toTopicResponse(topic))
 }
 
 func (h *TopicHandler) GetTopics(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	roadmapID, err := uuid.Parse(c.Params("roadmap_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 
 	topics, err := h.topicService.GetTopics(
@@ -86,20 +68,22 @@ func (h *TopicHandler) GetTopics(c fiber.Ctx) error {
 		return handleRoadmapError(c, err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": topics,
-	})
+	response := make([]topicResponse, len(topics))
+	for i, topic := range topics {
+		response[i] = toTopicResponse(topic)
+	}
+	return c.Status(fiber.StatusOK).JSON(response)
 }
 
 func (h *TopicHandler) GetTopic(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	topicID, err := uuid.Parse(c.Params("topic_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 
 	topic, err := h.topicService.GetTopic(
@@ -109,66 +93,55 @@ func (h *TopicHandler) GetTopic(c fiber.Ctx) error {
 		return handleRoadmapError(c, err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": topic,
-	})
+	return c.Status(fiber.StatusOK).JSON(toTopicResponse(topic))
 }
 
 func (h *TopicHandler) UpdateTopic(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	topicID, err := uuid.Parse(c.Params("topic_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 
-	var request struct {
-		Title       string  `json:"title"`
-		Description *string `json:"description"`
-	}
-
-	if err := c.Bind().Body(&request); err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+	request, err := readMetadata(c, false)
+	if err != nil {
+		return invalidRequest(c)
 	}
 
 	topic, err := h.topicService.UpdateTopic(
 		c.Context(),
 		userID,
 		topicID,
-		request.Title,
-		request.Description,
+		request.MetadataPatch,
 	)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": topic,
-	})
+	return c.Status(fiber.StatusOK).JSON(toTopicResponse(topic))
 }
 
 func (h *TopicHandler) DeleteTopic(c fiber.Ctx) error {
 	userID, ok := c.Locals("user_id").(uuid.UUID)
 	if !ok {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return unauthorized(c)
 	}
 
 	topicID, err := uuid.Parse(c.Params("topic_id"))
 	if err != nil {
-		return c.SendStatus(fiber.StatusBadRequest)
+		return invalidRequest(c)
 	}
 
-	topic, err := h.topicService.DeleteTopic(
+	_, err = h.topicService.DeleteTopic(
 		c.Context(), userID, topicID,
 	)
 	if err != nil {
 		return handleRoadmapError(c, err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"data": topic,
-	})
+	return c.SendStatus(fiber.StatusNoContent)
 }
