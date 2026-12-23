@@ -552,7 +552,7 @@ paths:
       operationId: deleteDependency
       description:
         Removes the specified dependency from the owned roadmap and records roadmap activity atomically.
-        Missing or unowned relationships return 404. Availability evaluation is deferred until FR-16 is implemented.
+        Missing or unowned relationships return 404. Subsequent availability responses reflect the removed relationship.
       parameters:
         - $ref: "#/components/parameters/mutationOrigin"
       responses:
@@ -576,7 +576,10 @@ paths:
         - Progress and Navigation
       summary: Update topic learning status
       operationId: updateLearningStatus
-      description: Only leaf topics have manually editable learning status.
+      description:
+        Only leaf topics have manually editable learning status. Any of the five statuses may be assigned,
+        including reversals and updates to blocked topics. Parent topics return 409 TOPIC_NOT_LEAF.
+        Assigning the existing status is a no-op. Changing status records topic and roadmap activity atomically.
       requestBody:
         required: true
         content:
@@ -619,6 +622,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Progress"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -640,6 +645,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Progress"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -656,7 +663,8 @@ paths:
       operationId: getTopicAvailability
       description:
         Completed, already_known and skipped leaves satisfy prerequisites. A parent prerequisite
-        is satisfied when all descendant leaves satisfy prerequisites. Blocked topics remain accessible.
+        is satisfied when all descendant leaves satisfy prerequisites. Every direct, transitive and
+        applicable ancestor-topic prerequisite must be satisfied. Blocked topics remain accessible.
       responses:
         "200":
           description: Success.
@@ -664,6 +672,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Availability"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -679,8 +689,8 @@ paths:
       summary: Retrieve available learning topics
       operationId: listAvailableTopics
       description:
-        Returns topics whose prerequisite requirements are satisfied. Whether to filter already-finished
-        topics in recommendations is pending UI design.
+        Returns all topics whose prerequisite requirements are satisfied, including parent and already-finished topics.
+        Filtering recommendations by learning status remains a UI decision.
       responses:
         "200":
           description: Success.
@@ -690,6 +700,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -992,7 +1004,7 @@ components:
         - skipped
     Roadmap:
       type: object
-      description: Phase 3 CRUD responses omit progress until the progress calculation feature is implemented. Progress remains a required MVP feature under FR-15.
+      description: Includes derived progress calculated from all leaf topics in the roadmap.
       properties:
         id:
           type: string
@@ -1009,7 +1021,7 @@ components:
           type: number
           minimum: 0
           maximum: 100
-          description: Derived roadmap progress. Omitted by the Phase 3 implementation.
+          description: Derived roadmap progress, including skipped leaves in the denominator. Zero for an empty roadmap.
         created_at:
           type: string
           format: date-time
@@ -1023,6 +1035,7 @@ components:
         - id
         - title
         - description
+        - progress
         - created_at
         - updated_at
     RoadmapCreate:
@@ -1055,7 +1068,7 @@ components:
       additionalProperties: false
     Topic:
       type: object
-      description: Current CRUD and hierarchy responses omit progress and available until progress and prerequisite evaluation are implemented. Both fields remain required MVP functionality under FR-14 and FR-16.
+      description: Includes derived progress and current prerequisite availability.
       properties:
         id:
           type: string
@@ -1086,10 +1099,10 @@ components:
           type: number
           minimum: 0
           maximum: 100
-          description: Derived topic progress. Omitted by the Phase 3 implementation.
+          description: Equal-weight completion percentage across descendant leaves, or 0 or 100 for a leaf.
         available:
           type: boolean
-          description: Whether prerequisite requirements are satisfied; not an access-control decision. Omitted by the Phase 3 implementation.
+          description: Whether all applicable prerequisite requirements are satisfied; not an access-control decision.
         created_at:
           type: string
           format: date-time
@@ -1103,6 +1116,8 @@ components:
         - title
         - description
         - status
+        - progress
+        - available
         - created_at
         - updated_at
     TopicCreate:
@@ -1240,7 +1255,7 @@ components:
       required:
         - available
         - unmet_prerequisites
-      description: Includes unmet direct and ancestor prerequisite requirements.
+      description: Includes unmet direct, transitive and ancestor-topic prerequisites, each listed once.
     Note:
       type: object
       properties:

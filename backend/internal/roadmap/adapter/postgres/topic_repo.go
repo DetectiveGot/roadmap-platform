@@ -131,6 +131,10 @@ func (r *TopicRepository) CreateTopic(
 	if err := touchRoadmap(ctx, tx, roadmap.ID, userID, activityAt); err != nil {
 		return domain.Topic{}, err
 	}
+	createdTopic, err = evaluatedTopic(ctx, tx, roadmap.ID, createdTopic.ID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
 
 	if err = tx.Commit(ctx); err != nil {
 		return domain.Topic{}, err
@@ -167,33 +171,8 @@ func (r *TopicRepository) GetTopics(
 		return nil, application.ErrRoadmapNotFound
 	}
 
-	query := `
-        SELECT t.id, t.roadmap_id, t.parent_id, t.title,
-               t.description, t.status, t.created_at, t.updated_at
-        FROM topics t
-        JOIN roadmaps r ON r.id = t.roadmap_id
-        WHERE t.roadmap_id = $1 AND r.user_id = $2
-        ORDER BY t.created_at, t.id
-    `
-
-	rows, err := tx.Query(ctx, query, roadmapID, userID)
+	topics, err := evaluatedTopics(ctx, tx, roadmapID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	topics := make([]domain.Topic, 0)
-
-	for rows.Next() {
-		topic, err := scanTopic(rows)
-		if err != nil {
-			return nil, err
-		}
-
-		topics = append(topics, topic)
-	}
-
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -208,9 +187,31 @@ func (r *TopicRepository) GetTopic(
 	userID uuid.UUID,
 	topicID uuid.UUID,
 ) (domain.Topic, error) {
-	return scanTopic(
-		r.pool.QueryRow(ctx, ownedTopicQuery, topicID, userID),
-	)
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	defer tx.Rollback(ctx)
+	topic, err := scanTopic(tx.QueryRow(ctx, ownedTopicQuery, topicID, userID))
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	topic, err = evaluatedTopic(ctx, tx, topic.RoadmapID, topicID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Topic{}, err
+	}
+	return topic, nil
+}
+
+func lockedTopic(ctx context.Context, tx pgx.Tx, roadmapID, topicID uuid.UUID) (domain.Topic, error) {
+	return scanTopic(tx.QueryRow(ctx, `
+		SELECT id, roadmap_id, parent_id, title, description, status, created_at, updated_at
+		FROM topics WHERE id = $1 AND roadmap_id = $2
+		FOR UPDATE
+	`, topicID, roadmapID))
 }
 
 func (r *TopicRepository) UpdateTopic(
@@ -230,11 +231,7 @@ func (r *TopicRepository) UpdateTopic(
 		return domain.Topic{}, err
 	}
 
-	topic, err := scanTopic(tx.QueryRow(ctx, `
-		SELECT id, roadmap_id, parent_id, title, description, status, created_at, updated_at
-		FROM topics WHERE id = $1 AND roadmap_id = $2
-		FOR UPDATE
-	`, topicID, roadmapID))
+	topic, err := lockedTopic(ctx, tx, roadmapID, topicID)
 	if err != nil {
 		return domain.Topic{}, err
 	}
@@ -254,11 +251,60 @@ func (r *TopicRepository) UpdateTopic(
 			return domain.Topic{}, err
 		}
 	}
+	topic, err = evaluatedTopic(ctx, tx, roadmapID, topicID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
 
 	if err = tx.Commit(ctx); err != nil {
 		return domain.Topic{}, err
 	}
 
+	return topic, nil
+}
+
+func (r *TopicRepository) UpdateLearningStatus(ctx context.Context, userID, topicID uuid.UUID, status domain.LearningStatus) (domain.Topic, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	defer tx.Rollback(ctx)
+	roadmapID, err := lockTopicRoadmap(ctx, tx, userID, topicID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	topic, err := lockedTopic(ctx, tx, roadmapID, topicID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	var hasChildren bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM topics WHERE parent_id = $1)`, topicID).Scan(&hasChildren); err != nil {
+		return domain.Topic{}, err
+	}
+	if hasChildren {
+		return domain.Topic{}, application.ErrTopicNotLeaf
+	}
+	if topic.Status == nil || *topic.Status != status {
+		topic, err = scanTopic(tx.QueryRow(ctx, `
+			UPDATE topics
+			SET status = $1, updated_at = GREATEST(updated_at + interval '1 microsecond', clock_timestamp())
+			WHERE id = $2 AND roadmap_id = $3
+			RETURNING id, roadmap_id, parent_id, title, description, status, created_at, updated_at
+		`, status, topicID, roadmapID))
+		if err != nil {
+			return domain.Topic{}, err
+		}
+		if err := touchRoadmap(ctx, tx, roadmapID, userID, topic.UpdatedAt); err != nil {
+			return domain.Topic{}, err
+		}
+	}
+	topic, err = evaluatedTopic(ctx, tx, roadmapID, topicID)
+	if err != nil {
+		return domain.Topic{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Topic{}, err
+	}
 	return topic, nil
 }
 

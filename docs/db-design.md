@@ -112,6 +112,10 @@ Completed and Already Known topics contribute to progress completion. Skipped to
 
 Progress percentages, topic depth, and topic availability are calculated dynamically rather than stored as redundant database attributes.
 
+Learning status updates acquire the owned roadmap row lock before rechecking that the topic has no children. A changed status advances the topic and roadmap activity timestamps in the same transaction. Repeating the status preserves both timestamps. All five statuses may be assigned to any owned leaf, including an unavailable leaf. Parent status remains null.
+
+Progress counts each leaf once for the roadmap and once for each of its ancestors. Availability examines all incoming prerequisite edges for the topic and its ancestors and follows those edges transitively, listing unmet prerequisite topics once. A parent prerequisite is satisfied when all of its descendant leaves are completed, already known, or skipped, even if skipped leaves keep its progress below 100%. Reads derive these values from one consistent snapshot of the owned roadmap; mutation responses derive them inside the locked transaction.
+
 ## 6. Indexing Strategy
 
 Indexes support common database operations, including:
