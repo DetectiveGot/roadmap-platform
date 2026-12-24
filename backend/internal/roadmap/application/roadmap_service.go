@@ -48,7 +48,7 @@ func (r *RoadmapService) CreateRoadmap(
 	description *string,
 ) (domain.Roadmap, error) {
 	title = strings.TrimSpace(title)
-	if title == "" || strings.ContainsRune(title, '\x00') {
+	if !validMetadataTitle(title) {
 		return domain.Roadmap{}, ErrInvalidRoadmapTitle
 	}
 	if !validDescription(description) {

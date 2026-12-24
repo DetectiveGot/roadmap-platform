@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -294,6 +295,31 @@ func TestTopicCRUDAndRoadmapActivity(t *testing.T) {
 	f.request(t, f.ownerToken, http.MethodDelete, topicPath, "", http.StatusNotFound)
 	if !getRoadmap().UpdatedAt.Equal(deletedActivity.UpdatedAt) {
 		t.Fatal("deleting a missing topic changed activity")
+	}
+}
+
+func TestMalformedUTF8MetadataRejected(t *testing.T) {
+	f := newCRUDFixture(t)
+	roadmap := readRoadmap(t, f.request(t, f.ownerToken, http.MethodPost, "/roadmaps", `{"title":"Café"}`, http.StatusCreated))
+	roadmapPath := "/roadmaps/" + roadmap.ID.String()
+	listPath := roadmapPath + "/topics"
+	topic := readTopic(t, f.request(t, f.ownerToken, http.MethodPost, listPath, `{"title":"Topic"}`, http.StatusCreated))
+	topicPath := "/topics/" + topic.ID.String()
+	roadmapsBefore := f.request(t, f.ownerToken, http.MethodGet, "/roadmaps", "", http.StatusOK)
+	topicsBefore := f.request(t, f.ownerToken, http.MethodGet, listPath, "", http.StatusOK)
+
+	for _, endpoint := range []struct{ method, path string }{
+		{http.MethodPost, "/roadmaps"},
+		{http.MethodPatch, roadmapPath},
+		{http.MethodPost, listPath},
+		{http.MethodPatch, topicPath},
+	} {
+		f.request(t, f.ownerToken, endpoint.method, endpoint.path, "{\"title\":\"bad\xff\"}", http.StatusBadRequest)
+		f.request(t, f.ownerToken, endpoint.method, endpoint.path, "{\"title\":\"Valid\",\"description\":\"bad\xff\"}", http.StatusBadRequest)
+	}
+	if !bytes.Equal(roadmapsBefore, f.request(t, f.ownerToken, http.MethodGet, "/roadmaps", "", http.StatusOK)) ||
+		!bytes.Equal(topicsBefore, f.request(t, f.ownerToken, http.MethodGet, listPath, "", http.StatusOK)) {
+		t.Fatal("malformed metadata changed a resource or its activity timestamp")
 	}
 }
 

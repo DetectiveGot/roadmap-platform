@@ -7,6 +7,8 @@ info:
     access and refresh cookies. Browser clients use credentials: include and all state-changing
     API requests require the configured frontend Origin. Production cookies use Secure;
     SameSite defaults to Lax and can be configured as None for cross-site HTTPS deployments.
+    Request bodies are limited to 4 MiB (4194304 bytes). Larger requests return HTTP 413
+    with the standard JSON Error response.
   version: 0.3.0
 servers:
   - url: http://localhost:8081/api/v1
@@ -42,6 +44,8 @@ paths:
               description: HttpOnly OAuth session cookie, scoped to /api/v1/auth/google, SameSite=Lax and Secure in production.
               schema:
                 type: string
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/google/callback:
@@ -85,6 +89,8 @@ paths:
                 type: string
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/refresh:
@@ -115,6 +121,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/logout:
@@ -146,6 +154,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /auth/me:
@@ -164,6 +174,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps:
@@ -186,6 +198,8 @@ paths:
                   $ref: "#/components/schemas/Roadmap"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -214,6 +228,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}:
@@ -237,6 +253,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     patch:
@@ -268,6 +286,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -289,6 +309,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/topics:
@@ -315,6 +337,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -354,6 +378,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}:
@@ -377,6 +403,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     patch:
@@ -411,6 +439,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -431,6 +461,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/move:
@@ -477,6 +509,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/dependencies:
@@ -503,6 +537,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -541,6 +577,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/dependencies/{prerequisite_id}/{dependent_id}:
@@ -569,6 +607,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/status:
@@ -608,6 +648,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/progress:
@@ -631,6 +673,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/progress:
@@ -654,6 +698,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/availability:
@@ -681,6 +727,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /roadmaps/{roadmap_id}/available-topics:
@@ -709,6 +757,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/note:
@@ -733,6 +783,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     put:
@@ -772,6 +824,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -793,6 +847,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /topics/{topic_id}/resources:
@@ -819,6 +875,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     post:
@@ -849,6 +907,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
   /resources/{resource_id}:
@@ -872,6 +932,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     patch:
@@ -903,6 +965,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
@@ -923,6 +987,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
@@ -1347,6 +1413,7 @@ components:
           type: string
           format: uri
           pattern: ^https?://
+          description: Absolute HTTP or HTTPS URL. An explicit port must be in the range 1–65535.
       required:
         - title
         - url
@@ -1362,9 +1429,19 @@ components:
           type: string
           format: uri
           pattern: ^https?://
+          description: Absolute HTTP or HTTPS URL. An explicit port must be in the range 1–65535.
       minProperties: 1
       additionalProperties: false
   responses:
+    PayloadTooLarge:
+      description: Request body exceeds the 4 MiB limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: PAYLOAD_TOO_LARGE
+            message: The request body exceeds the 4 MiB limit.
     BadRequest:
       description: Malformed or invalid request.
       content:

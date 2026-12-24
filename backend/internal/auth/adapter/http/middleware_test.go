@@ -1,12 +1,14 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	nethttp "net/http"
 	"net/http/httptest"
 	"strings"
@@ -85,6 +87,10 @@ func TestAuthMiddleware(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := log.Writer()
+			log.SetOutput(&logs)
+			t.Cleanup(func() { log.SetOutput(previous) })
 			repo := middlewareSessionRepository{session: tt.session, err: tt.lookupErr}
 			service := application.NewSessionService(repo, manager, nil)
 			handler := NewHandler(nil, service, nil, Config{})
@@ -116,6 +122,13 @@ func TestAuthMiddleware(t *testing.T) {
 			}
 			if strings.Contains(string(body), databaseError.Error()) {
 				t.Error("response disclosed an internal database error")
+			}
+			if tt.wantStatus == nethttp.StatusInternalServerError {
+				if !strings.Contains(logs.String(), `method="GET" route="/protected"`) || strings.Contains(logs.String(), databaseError.Error()) || strings.Contains(logs.String(), tt.cookie) {
+					t.Error("expected safe diagnostics for the unexpected authentication error")
+				}
+			} else if logs.Len() != 0 {
+				t.Error("expected authentication results should not emit unexpected error logs")
 			}
 			if tt.wantStatus != nethttp.StatusOK {
 				var response authErrorResponse

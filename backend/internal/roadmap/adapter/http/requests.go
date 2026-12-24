@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"mime"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/application"
@@ -18,7 +19,7 @@ type metadataRequest struct {
 // preserves the difference between an omitted description and an explicit null.
 func readMetadata(c fiber.Ctx, allowParent bool) (metadataRequest, error) {
 	mediaType, _, err := mime.ParseMediaType(c.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
+	if err != nil || mediaType != "application/json" || !utf8.Valid(c.Body()) {
 		return metadataRequest{}, application.ErrInvalidMetadata
 	}
 	var fields map[string]json.RawMessage

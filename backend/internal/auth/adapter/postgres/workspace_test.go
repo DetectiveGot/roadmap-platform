@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -199,6 +200,10 @@ func TestWorkspaceOwnershipAndValidation(t *testing.T) {
 	for _, body := range []string{`{}`, `{"title":null}`, `{"url":null}`, `{"url":"javascript:alert(1)"}`, `{"title":"  "}`, `{"title":false}`, `{"topic_id":"ignore"}`, `{"title":"A","url":"relative"}`} {
 		f.request(t, f.ownerToken, http.MethodPatch, resourcePath(resource.ID), body, http.StatusBadRequest)
 	}
+	for _, link := range []string{"https://example.com:", "http://example.com:0", "https://[::1]:65536/path"} {
+		f.request(t, f.ownerToken, http.MethodPost, resourcesPath(topic.ID), workspaceBody(t, map[string]string{"title": "Invalid port", "url": link}), http.StatusBadRequest)
+		f.request(t, f.ownerToken, http.MethodPatch, resourcePath(resource.ID), workspaceBody(t, map[string]string{"url": link}), http.StatusBadRequest)
+	}
 	f.request(t, f.ownerToken, http.MethodGet, "/topics/invalid/note", "", http.StatusBadRequest)
 	f.request(t, f.ownerToken, http.MethodGet, "/resources/invalid", "", http.StatusBadRequest)
 	request := httptest.NewRequest(http.MethodPut, "/api/v1"+notePath(topic.ID), strings.NewReader(`{"content":"Changed"}`))
@@ -285,11 +290,20 @@ func TestWorkspaceMutationRollback(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `UPDATE roadmaps SET updated_at='294276-12-31 23:59:59.999999+00'::timestamptz WHERE id=$1 RETURNING updated_at::text`, roadmap.ID).Scan(&timestamp); err != nil {
 		t.Fatal(err)
 	}
+	var logs bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(previous) })
 	for _, tc := range []struct{ method, path, body string }{
 		{http.MethodPut, notePath(other.ID), `{"content":"New"}`}, {http.MethodPut, notePath(topic.ID), `{"content":"Replacement"}`}, {http.MethodDelete, notePath(topic.ID), ""},
 		{http.MethodPost, resourcesPath(topic.ID), `{"title":"New","url":"https://example.net"}`}, {http.MethodPatch, resourcePath(resource.ID), `{"title":"Changed"}`}, {http.MethodDelete, resourcePath(resource.ID), ""},
 	} {
 		f.request(t, f.ownerToken, tc.method, tc.path, tc.body, http.StatusInternalServerError)
+	}
+	if !strings.Contains(logs.String(), `method="PUT" route="/api/v1/topics/:topic_id/note"`) ||
+		!strings.Contains(logs.String(), "sqlstate=22008") || strings.Contains(logs.String(), "timestamp out of range") ||
+		strings.Contains(logs.String(), topic.ID.String()) || strings.Contains(logs.String(), f.ownerToken) {
+		t.Error("expected safe diagnostics for the unexpected workspace error")
 	}
 	var after string
 	if err := f.pool.QueryRow(ctx, `SELECT updated_at::text FROM roadmaps WHERE id=$1`, roadmap.ID).Scan(&after); err != nil || after != timestamp {

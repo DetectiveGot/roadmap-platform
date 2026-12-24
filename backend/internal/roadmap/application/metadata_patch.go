@@ -1,6 +1,9 @@
 package application
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // MetadataPatch preserves field presence across the application and repository
 // boundary. A supplied nil description clears it, whereas absence preserves it.
@@ -16,7 +19,7 @@ func normalizeMetadataPatch(patch MetadataPatch, invalidTitle error) (MetadataPa
 	}
 	if patch.Title != nil {
 		title := strings.TrimSpace(*patch.Title)
-		if title == "" || strings.ContainsRune(title, '\x00') {
+		if !validMetadataTitle(title) {
 			return MetadataPatch{}, invalidTitle
 		}
 		patch.Title = &title
@@ -28,7 +31,11 @@ func normalizeMetadataPatch(patch MetadataPatch, invalidTitle error) (MetadataPa
 }
 
 func validDescription(description *string) bool {
-	return description == nil || !strings.ContainsRune(*description, '\x00')
+	return description == nil || (utf8.ValidString(*description) && !strings.ContainsRune(*description, '\x00'))
+}
+
+func validMetadataTitle(title string) bool {
+	return title != "" && utf8.ValidString(title) && !strings.ContainsRune(title, '\x00')
 }
 
 // Apply uses the current persisted values after the repository acquires its lock.
