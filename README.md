@@ -121,7 +121,7 @@ Run the API from `backend/` using the environment variables below. Air reads `ba
 
 ### Browser integration
 
-- Navigate the browser to `GET /api/v1/auth/google` for sign-in. Google returns to the backend callback, which sets the HttpOnly access and refresh cookies and redirects to `FRONTEND_URL`.
+- Navigate the browser to `GET /api/v1/auth/google` for sign-in. Google returns to the backend callback, which sets the HttpOnly access and refresh cookies and redirects to `FRONTEND_URL`. If sign-in is cancelled or fails, it redirects there with `?auth_error=cancelled` or `?auth_error=failed` instead.
 - Send API requests with `credentials: "include"`. Every API mutation must originate from the configured frontend origin. For local development use the same hostname, for example `localhost`, across the frontend and backend.
 - `GET /api/v1/auth/me` returns the current account. On access-token expiration, call `POST /api/v1/auth/refresh`. A successful refresh returns HTTP 204 and rotates both cookies. Coordinate refresh requests, including across browser tabs where possible, because reusing a consumed refresh token revokes the session.
 - `POST /api/v1/auth/logout` revokes the session and clears both cookies. The refresh cookie works after access-token expiration. Successful logout returns HTTP 204.

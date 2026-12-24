@@ -57,8 +57,9 @@ paths:
       description:
         Validate the callback state, exchange the authorization code, verify Google identity,
         atomically find or create the user and create an application session, set both HttpOnly
-        credential cookies and redirect to the configured frontend home URL. Invalid callbacks
-        and provider errors fail without creating a user or session. The OAuth session cookie is cleared.
+        credential cookies and redirect to the configured frontend home URL. Cancelled, invalid
+        and failed attempts redirect to the same URL with an auth_error query parameter, without
+        creating a user or session. The OAuth session cookie is cleared.
       security: []
       parameters:
         - name: code
@@ -78,21 +79,20 @@ paths:
           description: Redirect.
           headers:
             Location:
-              description: Configured frontend home URL. No application tokens in the URL.
+              description:
+                Configured frontend home URL. No application tokens in the URL. Unsuccessful attempts
+                add auth_error=cancelled when the user declined at Google, or auth_error=failed for an
+                invalid or expired attempt, a provider error or an unexpected error.
               schema:
                 type: string
             Set-Cookie:
               description:
-                Sets access_token (path /) and refresh_token (path /api/v1/auth), both HttpOnly,
-                host-only and Secure in production. Clears oauth_session_id with its original path.
+                On success, sets access_token (path /) and refresh_token (path /api/v1/auth), both HttpOnly,
+                host-only and Secure in production. Always clears oauth_session_id with its original path.
               schema:
                 type: string
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
-        "500":
-          $ref: "#/components/responses/InternalError"
   /auth/refresh:
     post:
       tags:

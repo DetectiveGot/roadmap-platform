@@ -111,6 +111,23 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 					t.Fatalf("expected structured error %s", wantCode)
 				}
 			}
+			// A failed callback returns to the frontend with a fixed code only, clears
+			// the temporary cookie and never sets credentials.
+			assertLoginError := func(response *http.Response, wantCode string) {
+				t.Helper()
+				if got, want := response.Header.Get("Location"), tt.frontendURL+"?auth_error="+wantCode; got != want {
+					t.Fatalf("login error redirect = %q, want %q", got, want)
+				}
+				if response.Header.Get("Cache-Control") != "no-store" {
+					t.Fatal("login error redirect must not be cached")
+				}
+				checkCookie(findCookie(response, "oauth_session_id"), "/api/v1/auth/google", http.SameSiteLaxMode, true)
+				for _, cookie := range response.Cookies() {
+					if cookie.Name == "access_token" || cookie.Name == "refresh_token" {
+						t.Fatal("failed callback set credentials")
+					}
+				}
+			}
 			begin := func() (*http.Cookie, string) {
 				t.Helper()
 				response, _ := request(http.MethodGet, "/auth/google", "", http.StatusFound)
@@ -125,32 +142,32 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 
 			oauthCookie, state := begin()
 			callbackPath := "/auth/google/callback?code=test-code&state=" + url.QueryEscape(state)
-			cancelled, body := request(http.MethodGet, callbackPath+"&error=access_denied", "", http.StatusBadRequest, oauthCookie)
-			assertError(body, "INVALID_REQUEST")
-			checkCookie(findCookie(cancelled, "oauth_session_id"), "/api/v1/auth/google", http.SameSiteLaxMode, true)
+			response, _ := request(http.MethodGet, callbackPath+"&error=access_denied", "", http.StatusFound, oauthCookie)
+			assertLoginError(response, "cancelled")
+			response, _ = request(http.MethodGet, callbackPath+"&error=%26evil%3Dtext", "", http.StatusFound, oauthCookie)
+			assertLoginError(response, "failed")
+			response, _ = request(http.MethodGet, "/auth/google/callback?code=test-code&state=wrong", "", http.StatusFound, oauthCookie)
+			assertLoginError(response, "failed")
+			response, _ = request(http.MethodGet, callbackPath, "", http.StatusFound)
+			assertLoginError(response, "failed")
 			if provider.exchanges != 0 {
-				t.Fatal("provider error must prevent token exchange")
+				t.Fatal("provider errors and invalid attempts must prevent token exchange")
 			}
 			if _, err := users.FindByGoogleSub(context.Background(), identity.GoogleSub); !errors.Is(err, application.ErrUserNotFound) {
 				t.Fatal("cancelled login must not create an account")
 			}
 
-			// An upstream failure is a server error, and a failed callback sets no credentials.
+			// An upstream failure also returns to the frontend without credentials.
 			oauthCookie, state = begin()
 			provider.err = errors.New("test provider failure")
 			callbackPath = "/auth/google/callback?code=test-code&state=" + url.QueryEscape(state)
-			failed, body := request(http.MethodGet, callbackPath, "", http.StatusInternalServerError, oauthCookie)
-			assertError(body, "INTERNAL_ERROR")
-			for _, cookie := range failed.Cookies() {
-				if cookie.Name == "access_token" || cookie.Name == "refresh_token" {
-					t.Fatal("failed callback set credentials")
-				}
-			}
+			response, _ = request(http.MethodGet, callbackPath, "", http.StatusFound, oauthCookie)
+			assertLoginError(response, "failed")
 			provider.err = nil
 
 			oauthCookie, state = begin()
 			callbackPath = "/auth/google/callback?code=test-code&state=" + url.QueryEscape(state)
-			response, _ := request(http.MethodGet, callbackPath, "", http.StatusFound, oauthCookie)
+			response, _ = request(http.MethodGet, callbackPath, "", http.StatusFound, oauthCookie)
 			if response.Header.Get("Location") != tt.frontendURL || response.Header.Get("Cache-Control") != "no-store" {
 				t.Fatal("callback must redirect to configured frontend with no-store")
 			}
@@ -159,7 +176,7 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 			checkCookie(refresh, "/api/v1/auth", tt.cookieSameSite, false)
 			checkCookie(findCookie(response, "oauth_session_id"), "/api/v1/auth/google", http.SameSiteLaxMode, true)
 
-			response, body = request(http.MethodGet, "/auth/me", tt.origin, http.StatusOK, access)
+			response, body := request(http.MethodGet, "/auth/me", tt.origin, http.StatusOK, access)
 			var account map[string]json.RawMessage
 			if err := json.Unmarshal(body, &account); err != nil || len(account) != 5 || account["id"] == nil || account["email"] == nil || account["name"] == nil || account["created_at"] == nil || account["updated_at"] == nil {
 				t.Fatal("me response does not match the User contract")
