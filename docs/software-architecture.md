@@ -13,6 +13,7 @@ The backend follows a Modular Monolith structure with lightweight Hexagonal Arch
 | Component                  | Technology                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------- |
 | Frontend                   | Next.js, TypeScript                                                           |
+| Dependency graph (frontend) | React Flow (`@xyflow/react`) for interaction, ELK.js (`elkjs`) proposed for layout |
 | Notes Rendering (frontend) | react-markdown, remark-gfm, remark-math, rehype-katex, KaTeX, rehype-sanitize |
 | Backend                    | Go                                                                            |
 | HTTP Framework             | Fiber                                                                         |
@@ -31,6 +32,22 @@ The backend follows a Modular Monolith structure with lightweight Hexagonal Arch
 ### 3.1 Client–Server Architecture
 
 The frontend handles user interaction and presentation, while the backend manages business operations, security, and persistent data.
+
+#### Dependency graph viewer
+
+FR-24 uses three existing authenticated reads from [OpenAPI v0.3.0](api/openapi.yaml). Paths are relative to `/api/v1`.
+
+| Read | Use in the viewer |
+| --- | --- |
+| `GET /roadmaps/{roadmap_id}/topics` | Build the node index by `id` and the sibling groups by `parent_id` (`null` at the root). Use `title`, nullable `status`, `progress` and `available` directly. |
+| `GET /roadmaps/{roadmap_id}/dependencies` | Map each pair (`prerequisite_id`, `dependent_id`) to a directed edge. Index incoming and outgoing edges for selection. Render edges only when both endpoints belong to the visible group. |
+| `GET /topics/{topic_id}/availability` | On demand, explain a selected topic's blockers using `unmet_prerequisites`. The list includes transitive and inherited blockers. Its entries identify topics and their status, without encoding a dependency path. |
+
+The two roadmap reads supply the whole graph, including isolated nodes. Switching levels or selecting a node can reuse those lists. Use the server's availability flag for every node. In particular, the number of visible incoming edges and a parent's progress percentage cannot determine readiness.
+
+The topic and edge lists are separate requests. After a hierarchy or dependency edit, refresh both lists. After a status change, refresh topic values and any displayed availability detail. If an edge refers to a missing topic or endpoints in different sibling groups, omit that edge and refresh both lists. If the discrepancy persists, show a recoverable error. Keep rendering scoped to the active roadmap when responses arrive out of order.
+
+React Flow renders the visible nodes, directed edges, selection and viewport. Configure it for navigation and disable node movement by pointer or keyboard, edge creation, reconnection and deletion on the canvas. ELK.js's layered layout is a good candidate for each sibling DAG. Supply node IDs, dimensions and directed edges, then map its output to temporary React Flow positions. Reuse positions on pan, zoom and selection. Recalculate when the group, topology or node dimensions change. Evaluate layout latency on the representative roadmap before finalizing ELK.js. [React Flow interaction options](https://reactflow.dev/api-reference/react-flow#interaction-props) · [React Flow's ELK.js example](https://reactflow.dev/examples/layout/elkjs)
 
 ### 3.2 Modular Monolith
 

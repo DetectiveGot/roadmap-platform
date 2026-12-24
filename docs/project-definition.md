@@ -65,6 +65,8 @@ In the long term, the platform aims to provide a discovery space where users can
 
 - **Roadmap Navigation:** Users can identify available learning topics based on prerequisite relationships. Users may also skip topics or mark them as already known based on their existing knowledge.
 
+- **Dependency Graph Viewer:** Learners can switch from the topic explorer to an automatically arranged graph to see what a topic requires and what depends on it. They can navigate sibling groups at each hierarchy level and open any topic's workspace.
+
 - **Authentication and Data Persistence:** Users can create personal accounts and securely access their saved roadmaps, learning progress, notes, and associated resources.
 
 ## 7. Future Scope

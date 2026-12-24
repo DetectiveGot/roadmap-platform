@@ -187,6 +187,17 @@ Progress = Completed or Already Known leaf topics
 - Hiding the explorer keeps the selected topic and the expanded branches. Its visibility is remembered on the device.
 - On mobile, the topic explorer opens as a bottom sheet.
 
+### FR-24: Explore the dependency graph
+
+- Users can switch between **Explorer** and **Graph** within an owned roadmap. Both views open the same topic workspace. Switching views retains the selected topic and restores the explorer's expanded branches.
+- The graph shows one sibling group at a time. From the roadmap overview it opens at the root. From a selected topic it opens at that topic's sibling group with the topic selected. Users can enter a parent's children and navigate back to an ancestor group or the root through all three supported levels.
+- Each topic in the group is a node, including topics with zero dependencies. Each stored prerequisite relationship in the group is one arrow from prerequisite to dependent. The hierarchy determines group membership. Ancestor and transitive prerequisites affect availability under FR-16 and FR-17 and do not create additional arrows.
+- Nodes are arranged automatically. Users can pan and zoom. These interactions only change the view and do not record roadmap activity or persist coordinates.
+- Selecting a node opens its topic workspace, including when the topic is blocked. In the graph, selection highlights its **direct prerequisites** (incoming arrows) and **direct dependents** (outgoing arrows), their nodes and their connecting edges. A separate action on a parent opens its child group.
+- Each node shows its title, availability and either its leaf learning status or its derived parent progress. Availability comes from the backend and can be blocked even when the topic has no incoming arrow in the current group. The topic workspace lists unmet prerequisites under FR-17.
+
+**Acceptance example.** At the root, Foundations is a prerequisite of Modelling. Inside Modelling, Fit → Validate → Compare are sibling dependencies. Selecting Validate highlights Fit as its prerequisite and Compare as its dependent. Fit can be blocked by Foundations even though it has no incoming arrow in this group. Opening Fit still works, and returning to the root reveals the Foundations → Modelling edge.
+
 ## 8. Topic Workspace
 
 ### FR-19: Access Topic Workspace
@@ -221,7 +232,7 @@ Every topic, regardless of hierarchy level, has a dedicated workspace containing
 
 The following features are excluded from the MVP:
 
-- Interactive visual graph editing
+- Manual node positioning, coordinate persistence, creating or editing dependencies on the graph canvas (including deletion), and freeform drawing or annotations
 - AI-assisted roadmap generation
 - Social and community features
 - Discovery feeds

@@ -61,7 +61,7 @@ The proposed application structure consists of:
 ### 5.3 Roadmap Workspace
 
 - Roadmap overview.
-- Hierarchical topic explorer.
+- Hierarchical topic explorer and a switch to the dependency graph viewer.
 - Selected topic workspace.
 - Learning progress.
 - Available topics and prerequisite information.
@@ -106,6 +106,16 @@ The global navigation bar shows only the product logo (link to Home) and the acc
 Selecting any topic opens its corresponding workspace.
 
 The design should adopt the navigation principles of a file explorer without directly copying the visual appearance of VS Code.
+
+### 6.1 Dependency graph viewer (FR-24)
+
+Place the **Explorer / Graph** switch in roadmap navigation. Open Graph at the selected topic's level, or at the root from the overview. Show the current group path with a way back to each level. Keep **Open subtopics** separate from selecting a parent, so learners can read its notes without losing their place.
+
+Use a consistent layout direction and an arrowhead at the dependent end. On selection, distinguish incoming and outgoing connections with direction and the labels **Prerequisites** and **Dependents**. Show their topic names in text as well, so users can understand the same relationships without tracing lines. Keep disconnected topics visible. On an empty roadmap, offer the existing topic creation flow. A group without edges still shows all its topics.
+
+Show the five leaf statuses using the explorer's icons and text. For parents, show derived progress. Label availability separately. A blocked node remains selectable, and its workspace explains unmet prerequisites, including those outside the visible sibling group. A parent with skipped descendants can satisfy a prerequisite below 100% progress.
+
+Support pointer and touch panning, zoom controls and a fit-to-view action. Provide keyboard access to view switching, topic selection, level navigation and viewport controls, with visible focus in both themes. On narrow screens, give the graph the available width and provide a return path from the topic workspace to the selected node and group. Keep the existing mobile explorer sheet available. If layout fails, keep the explorer usable and offer a retry.
 
 ## 7. Business Rules Affecting the Interface
 
@@ -183,7 +193,7 @@ Desktop productivity is the initial design priority, while mobile layouts must r
 
 Do not design or implement the following MVP-excluded features:
 
-- Interactive graph editing.
+- Graph canvas editing, manual placement or saved node positions, freeform drawing and annotations. Dependency management stays in the existing topic workspace.
 - AI assistants.
 - Social feeds and community features.
 - Collaborative editing.
@@ -198,6 +208,8 @@ The frontend will eventually be implemented using Next.js and TypeScript.
 The application communicates with a Go backend through a REST API.
 
 Use the OpenAPI specification to understand available data and operations.
+
+Use React Flow for the viewer's rendering and interactions. ELK.js is the proposed engine for automatic layout. See the [frontend graph data and layout design](../software-architecture.md#dependency-graph-viewer).
 
 During the design phase, use realistic mock data and simulated interactions. Do not implement backend services or change the API contract.
 

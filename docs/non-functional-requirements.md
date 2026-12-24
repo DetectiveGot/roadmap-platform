@@ -32,6 +32,7 @@
 - **NFR-USA-04:** Learning statuses and topic availability shall be distinguishable without relying solely on color. Each learning status shall use a distinct icon shape together with a text label.
 - **NFR-USA-05:** Essential functionality shall be accessible through keyboard navigation.
 - **NFR-USA-06:** Both Light and Dark themes shall meet WCAG 2.1 AA contrast: at least 4.5:1 for text, and at least 3:1 for status icons, input borders, and focus indicators.
+- **NFR-USA-07:** Graph navigation, selection and viewport controls shall be usable with a keyboard. The selected topic's prerequisites and dependents shall also be available by name and relationship in text. Highlighting shall distinguish direction without relying on color alone.
 
 ## 5. Maintainability
 
@@ -47,6 +48,7 @@
 - **NFR-TEST-02:** Dependency validation, cycle detection, progress calculation, topic availability, and topic-move validation (depth, cycles, dependencies, and leaf/parent transitions) shall have automated tests.
 - **NFR-TEST-03:** Authentication, authorization, and database operations shall be covered by integration tests for critical scenarios.
 - **NFR-TEST-04:** Automated tests shall be repeatable and shall not depend on production user data.
+- **NFR-TEST-05:** Verify FR-24 with top-level and nested sibling groups, isolated nodes, incoming and outgoing edges, inherited blockers, and selection across views. Evaluate browser layout and navigation with the representative 500-topic, 1,000-dependency roadmap, including a large sibling group. Measure client layout separately from the API timings in section 9.
 
 ## 7. Compatibility
 

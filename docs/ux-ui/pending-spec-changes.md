@@ -8,7 +8,7 @@ The source-of-truth documents remain the functional requirements, non-functional
 
 An applied specification change does not indicate that the corresponding feature has been implemented or tested.
 
-Source: Figma — Roadmap Platform.
+Sources include the Roadmap Platform Figma designs and decisions approved by the project owner.
 
 ---
 
@@ -346,6 +346,16 @@ Design inspiration must not result in copying another product's identity, tradem
 
 ---
 
+## CR-03 — Interactive Dependency Graph Viewer
+
+**Status:** Approved for the MVP by the project owner. Repository specifications updated. Jira reconciliation and frontend implementation are pending.
+
+The graph is a second way to navigate a roadmap alongside the explorer. The MVP includes automatic layout, pan and zoom, topic selection and directional highlighting within each sibling group. Users can open a parent topic or navigate into its subtopics. Manual positioning, stored coordinates, canvas dependency editing, drawing, annotations and real-time collaboration remain outside scope.
+
+React Flow is the chosen renderer. ELK.js is proposed for automatic layout, subject to client-side performance validation. The existing topics, dependencies and selected-topic availability reads cover the data needs without an API or database migration. See [FR-24 and its acceptance example](../functional-requirements.md#fr-24-explore-the-dependency-graph), the [data mapping](../software-architecture.md#dependency-graph-viewer) and the [viewer interaction design](design-brief.md#61-dependency-graph-viewer-fr-24).
+
+---
+
 ## Resolved Questions
 
 ### Q1 — Skipped Topics and Progress
@@ -391,13 +401,14 @@ The software architecture filename is:
 | ------- | -------------------- |
 | CR-01   | Applied              |
 | CR-02   | Applied              |
+| CR-03   | Applied              |
 | DEC-07  | Applied              |
 | DEC-11a | Applied              |
 | DEC-11b | Applied              |
 | DEC-12  | Superseded           |
 | DEC-13  | Applied              |
 
-The OpenAPI contract has been updated to version 0.2.0.
+CR-03 was verified against OpenAPI v0.3.0 and requires no contract change.
 
 The previously generated spec-changes.patch has already been applied. It must not be applied again.
 

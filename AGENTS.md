@@ -38,6 +38,7 @@ Do not silently override documented requirements.
 ## 3. Technology Stack
 
 - Frontend: Next.js, TypeScript
+- Dependency graph viewer (FR-24): React Flow for rendering and interaction. ELK.js is the proposed automatic layout engine.
 - Backend: Go, Fiber
 - Database: PostgreSQL
 - Database driver: pgx
@@ -112,6 +113,8 @@ Shared infrastructure is located in `backend/internal/platform`.
 ## 8. MVP Scope
 
 Implement only features defined within the approved MVP requirements.
+
+FR-24 includes a read-only, automatically arranged dependency graph with navigation between sibling groups. Graph authoring remains outside MVP scope.
 
 Do not introduce future-scope features without explicit approval, including:
 
