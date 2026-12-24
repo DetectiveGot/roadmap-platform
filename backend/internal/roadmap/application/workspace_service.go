@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -110,6 +111,14 @@ func validResourceURL(raw string) bool {
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Hostname() == "" {
+		return false
+	}
+	if port := parsed.Port(); port != "" {
+		number, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || number == 0 {
+			return false
+		}
+	} else if strings.HasSuffix(parsed.Host, ":") {
 		return false
 	}
 	// Parse leaves RawQuery untouched, so verify all percent escapes as well.

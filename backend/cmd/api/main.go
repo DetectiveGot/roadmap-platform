@@ -15,6 +15,8 @@ import (
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/config"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/database"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/diagnostics"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/httpserver"
 
 	roadmaphttp "github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/adapter/http"
 	roadmappostgres "github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/adapter/postgres"
@@ -22,6 +24,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 )
+
+func startupFailure(stage string, err error) error {
+	return fmt.Errorf("%s: %s", stage, diagnostics.ErrorSummary(err))
+}
 
 func run() error {
 	cfg, err := config.Load()
@@ -32,7 +38,7 @@ func run() error {
 	pool, err := database.Connect(ctx, cfg.DatabaseURL)
 	cancel()
 	if err != nil {
-		return fmt.Errorf("failed to connect to database: %w", err)
+		return startupFailure("failed to connect to database (check DATABASE_URL and PostgreSQL)", err)
 	}
 	defer pool.Close()
 	userRepo := authpostgres.NewUserRepository(pool)
@@ -40,7 +46,7 @@ func run() error {
 
 	accessTokenManager, err := token.NewAccessTokenManager(cfg.JWTSecret)
 	if err != nil {
-		return fmt.Errorf("failed to initialize access token manager: %w", err)
+		return startupFailure("failed to initialize access token manager (check JWT_SECRET)", err)
 	}
 	refreshTokenManager := token.NewRefreshTokenManager()
 	sessionService := authapp.NewSessionService(
@@ -71,7 +77,7 @@ func run() error {
 	)
 	cancelProvider()
 	if err != nil {
-		return fmt.Errorf("failed to initialize Google provider: %w", err)
+		return startupFailure("failed to initialize Google provider (check OAuth configuration and connectivity)", err)
 	}
 	oauthStore := memory.NewOAuthSessionStore()
 	googleLoginService := authapp.NewGoogleLoginService(
@@ -80,7 +86,7 @@ func run() error {
 		sessionService,
 		authpostgres.NewLoginTransaction(pool),
 	)
-	app := fiber.New()
+	app := httpserver.New(cfg.FrontendOrigin)
 	authHandler := authhttp.NewHandler(
 		googleLoginService,
 		sessionService,
@@ -112,7 +118,10 @@ func run() error {
 			"status": "ok",
 		})
 	})
-	return app.Listen(":" + cfg.Port)
+	if err := app.Listen(":" + cfg.Port); err != nil {
+		return startupFailure("failed to listen (check PORT)", err)
+	}
+	return nil
 }
 
 func main() {

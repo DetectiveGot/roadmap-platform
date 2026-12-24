@@ -4,6 +4,7 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/httpserver"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/roadmap/application"
 	"github.com/gofiber/fiber/v3"
 )
@@ -45,6 +46,7 @@ func handleRoadmapError(c fiber.Ctx, err error) error {
 	case errors.Is(err, application.ErrTopicNotFound), errors.Is(err, application.ErrRoadmapNotFound), errors.Is(err, application.ErrDependencyNotFound), errors.Is(err, application.ErrNoteNotFound), errors.Is(err, application.ErrResourceNotFound):
 		return writeError(c, fiber.StatusNotFound, "NOT_FOUND", "The requested resource was not found.")
 	default:
+		httpserver.LogUnexpectedError(c, err)
 		return writeError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")
 	}
 }

@@ -28,7 +28,7 @@ func (s *TopicService) CreateTopic(
 ) (domain.Topic, error) {
 	title = strings.TrimSpace(title)
 
-	if title == "" || strings.ContainsRune(title, '\x00') {
+	if !validMetadataTitle(title) {
 		return domain.Topic{}, ErrInvalidTopicTitle
 	}
 	if !validDescription(description) {

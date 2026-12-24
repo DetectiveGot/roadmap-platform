@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
+	"github.com/DetectiveGot/roadmap-platform/backend/internal/platform/httpserver"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -173,6 +174,7 @@ func handleAuthError(c fiber.Ctx, err error) error {
 	case errors.Is(err, application.ErrInvalidAccessToken), errors.Is(err, application.ErrInvalidRefreshToken), errors.Is(err, application.ErrUserNotFound):
 		return authError(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Authentication is required or the credentials are invalid.")
 	default:
+		httpserver.LogUnexpectedError(c, err)
 		return authError(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "An unexpected error occurred.")
 	}
 }

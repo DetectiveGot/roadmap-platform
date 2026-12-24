@@ -31,6 +31,19 @@ func TestResourceURLValidation(t *testing.T) {
 	}
 }
 
+func TestResourceURLPortValidation(t *testing.T) {
+	for _, raw := range []string{"https://example.com:1", "https://[::1]:65535/path"} {
+		if !validResourceURL(raw) {
+			t.Errorf("valid port rejected: %s", raw)
+		}
+	}
+	for _, raw := range []string{"https://example.com:", "https://[::1]:", "https://example.com:0", "https://example.com:65536", "https://[::1]:99999/path", "https://example.com:123456789012345678901", "https://example.com:-1"} {
+		if validResourceURL(raw) {
+			t.Errorf("invalid port accepted: %s", raw)
+		}
+	}
+}
+
 func TestResourcePatchValidationAndApply(t *testing.T) {
 	str := func(value string) *string { return &value }
 	for _, patch := range []ResourcePatch{{}, {Title: str("")}, {Title: str(" \t\n")}, {Title: str("a\x00b")}, {URL: str("https://")}, {Title: str("valid"), URL: str("ftp://example.com")}} {
