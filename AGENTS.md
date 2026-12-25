@@ -38,6 +38,7 @@ Do not silently override documented requirements.
 ## 3. Technology Stack
 
 - Frontend: Next.js, TypeScript
+- Frontend UI (approved 2026-12-25): Tailwind CSS, shadcn/ui with Radix UI, Lucide icons. Other UI libraries are allowed if they pass the safety check in `frontend/AGENTS.md`.
 - Dependency graph viewer (FR-24): React Flow for rendering and interaction. ELK.js is the proposed automatic layout engine.
 - Backend: Go, Fiber
 - Database: PostgreSQL

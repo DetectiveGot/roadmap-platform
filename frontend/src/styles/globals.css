@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens from Figma ("Proposal · theme"). Each colour is written once as
+ * light-dark(light, dark). The browser picks a side from `color-scheme`, so the
+ * System theme follows the device without any JavaScript.
+ *
+ * `initial` removes Tailwind's own colours, text sizes and corner sizes, so only
+ * the values below exist as classes.
+ */
+@theme static {
+  --color-*: initial;
+  --color-bg: light-dark(#e9ece8, #101211);
+  --color-panel: light-dark(#ffffff, #1a1d1b);
+  --color-raised: light-dark(#f1f4f0, #262a28);
+  --color-line: light-dark(#d5dad4, #363c38);
+  --color-edge: light-dark(#7a847d, #6f7973);
+  --color-fg: light-dark(#1b201d, #ecefec);
+  --color-sub: light-dark(#47504a, #bac1bc);
+  --color-muted: light-dark(#5c655f, #98a19b);
+  --color-action: light-dark(#25805a, #4fb487);
+  --color-on-action: light-dark(#ffffff, #101211);
+  --color-link: light-dark(#1f6b4a, #7ccba5);
+  --color-done: light-dark(#1f6b4a, #7ccba5);
+  --color-brand: light-dark(#b04a12, #f0914a);
+  --color-track: light-dark(#d5dad4, #363c38);
+  --color-danger: light-dark(#b3261e, #f59a92);
+  --color-danger-fill: light-dark(#b3261e, #c2413a);
+  --color-on-danger: #ffffff;
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 2.5rem;
+
+  --radius-*: initial;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+/* The font variables are set on <html> by next/font in layout.tsx. */
+@theme inline {
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+}

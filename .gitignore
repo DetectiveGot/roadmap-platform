@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Private keys
+*.pem
+
 # Go binaries
 *.exe
 *.exe~
@@ -28,6 +31,8 @@ dist/
 build/
 out/
 *.tsbuildinfo
+next-env.d.ts
+.vercel/
 
 # Logs
 *.log
@@ -46,3 +51,5 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.bak
+
+.vscode/

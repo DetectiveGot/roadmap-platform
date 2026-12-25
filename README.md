@@ -6,7 +6,7 @@ their learning progress.
 
 ## Project Status
 
-The MVP backend implements authentication, roadmap and topic management, dependencies, progress, movement, notes and learning resources. Frontend integration is the next milestone.
+The MVP backend implements authentication, roadmap and topic management, dependencies, progress, movement, notes and learning resources. The frontend is in progress.
 
 ## Fresh backend setup (PowerShell)
 
@@ -102,6 +102,18 @@ go run ./cmd/api
 ```
 
 In another terminal, check `Invoke-RestMethod http://localhost:8081/health`. It should return `status: ok`. Live Google sign-in requires valid OAuth credentials and network access. Air is optional for live reload and reads `backend/.env` through the existing `.air.toml` configuration.
+
+## Frontend setup
+
+Install pnpm 10. It downloads the Node.js version pinned in `frontend/pnpm-workspace.yaml` and uses it for this project. From the repository root:
+
+```powershell
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open `http://localhost:3000`. Run `pnpm check` before committing. It runs lint, type checks, tests and a production build. The build downloads the fonts from Google, so it needs network access.
 
 ## Backend authentication configuration
 
