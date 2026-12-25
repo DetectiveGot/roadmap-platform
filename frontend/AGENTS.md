@@ -4,6 +4,7 @@ These add to the root `AGENTS.md`. Keep this file to about one page. Add a rule 
 
 ## Before writing code
 
+- Follow `docs/frontend-design.md` for routes, page layout, data loading and state. If a screen needs something different, ask and update that document first.
 - Read the relevant part of `docs/functional-requirements.md`, `docs/ux-ui/design-brief.md` and `docs/api/openapi.yaml`.
 - Match the approved Figma design: file `NmLWjkJNaKxJUBAeOrZo6c`, sections `62:1411` (core screens), `70:1818` (dialogs) and `71:2368` (states). If it conflicts with the requirements, ask.
 - Look at how an existing screen does it and follow that pattern.
@@ -59,8 +60,8 @@ src/
 - When a request returns 401, refresh once and retry once. Only one refresh may run at a time, **including across tabs**, because reusing a refresh token signs the user out. Wait for the lock, retry the original request, and refresh only if it still returns 401.
 - Handle errors by their `code`, and write the user's message in the frontend. Some errors, such as an unknown address, are not JSON.
 - Never retry a create automatically. If the connection drops, reload the list so the user can check before trying again.
-- Use the backend's `progress` and `available` values. Never work them out in the frontend.
-- After a change, reload everything it affects. A status change can alter parent progress and unblock other topics.
+- Read and change data with the hooks in `lib/api/`, which use TanStack Query. Each change reloads what section 5 of `docs/frontend-design.md` lists.
+- Use the backend's `progress` and `available` values. Never work them out in the frontend. Counting topics by status is fine.
 - A 404 from a topic's note means there is no note yet, once the topic itself has loaded.
 
 ## Design

@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -95,19 +96,28 @@ export function SessionGate({ children }: { children: ReactNode }) {
     [],
   );
 
-  // Logging out in one tab also hides the others. Sending and listening use the
-  // same channel, because a channel never receives its own messages.
-  const logoutChannel = useRef<BroadcastChannel>(null);
+  // All tabs share one login, so each tells the others who is signed in: a user
+  // ID, or null after logging out. Sending and listening use the same channel,
+  // because a channel never receives its own messages.
+  const tabs = useRef<BroadcastChannel>(null);
+  const userId = useRef<string>(null);
   useEffect(() => {
-    const channel = new BroadcastChannel("logout");
-    logoutChannel.current = channel;
-    // Hide this tab's content at once, then let the backend confirm.
-    channel.onmessage = () => {
+    const channel = new BroadcastChannel("session");
+    tabs.current = channel;
+    channel.onmessage = ({ data }: MessageEvent<string | null>) => {
+      if (data && data === userId.current) return;
+      // Hide this tab's content at once, then let the backend confirm.
       setSession({ status: "loading" });
       setAttempt((current) => current + 1);
     };
     return () => channel.close();
   }, []);
+
+  // A layout effect, so this is set by the time the page is visible.
+  useLayoutEffect(() => {
+    userId.current = session.status === "signed-in" ? session.user.id : null;
+    if (userId.current) tabs.current?.postMessage(userId.current);
+  }, [session]);
 
   async function logOut() {
     try {
@@ -117,7 +127,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       if (!isSignedOut(error)) throw error;
     }
     setSession({ status: "signed-out", reason: "new" });
-    logoutChannel.current?.postMessage(null);
+    tabs.current?.postMessage(null);
   }
 
   switch (session.status) {
