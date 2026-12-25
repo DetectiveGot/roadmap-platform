@@ -17,6 +17,8 @@ function roadmap(id: string, changes: Partial<Roadmap> = {}): Roadmap {
   };
 }
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 let answer: () => Response | Promise<Response>;
 let requests: number;
 
@@ -83,7 +85,7 @@ test("does not repeat a request the backend refused", async () => {
   expect(requests).toBe(1);
 });
 
-test("keeps the list when loading it again fails", async () => {
+test("keeps the list and says so when loading it again fails", async () => {
   answer = () => Response.json([roadmap("a")]);
   open();
   await screen.findByText("Roadmap a");
@@ -91,10 +93,14 @@ test("keeps the list when loading it again fails", async () => {
   vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
   answer = () => new Response('{"code":"INTERNAL_ERROR"}', { status: 500 });
   window.dispatchEvent(new Event("visibilitychange"));
-  await vi.waitFor(() => expect(requests).toBe(2));
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await screen.findByText("This list may be out of date");
   expect(screen.getByText("Roadmap a")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+
+  answer = () => Response.json([roadmap("a"), roadmap("b")]);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByText("Roadmap b");
+  expect(screen.queryByText("This list may be out of date")).toBeNull();
 });
 
 test("loads by itself after coming back online", async () => {

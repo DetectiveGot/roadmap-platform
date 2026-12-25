@@ -1,13 +1,98 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { ApiError } from "./errors";
 import { request } from "./request";
 import type { components } from "./schema";
 
 export type Roadmap = components["schemas"]["Roadmap"];
+export type RoadmapText = { title: string; description: string };
+
+const LIST = ["roadmaps"];
 
 /** The user's roadmaps, most recently active first. */
 export function useRoadmaps() {
   return useQuery({
-    queryKey: ["roadmaps"],
+    queryKey: LIST,
     queryFn: ({ signal }) => request("get", "/roadmaps", { signal }),
+  });
+}
+
+/*
+ * Every change loads the list again, also after a failure: the change may have
+ * been saved before the connection dropped. Until the new list arrives, the one
+ * on screen is updated with what the backend confirmed.
+ */
+function reloadList(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: LIST });
+}
+
+/** Reloads at once, so an older reload cannot put the old data back. */
+function updateList(
+  client: QueryClient,
+  update: (roadmaps: Roadmap[]) => Roadmap[],
+) {
+  client.setQueryData<Roadmap[]>(LIST, (roadmaps) => roadmaps && update(roadmaps));
+  reloadList(client);
+}
+
+const byLatest = (a: Roadmap, b: Roadmap) =>
+  Date.parse(b.updated_at) - Date.parse(a.updated_at);
+
+/** The text as the backend stores it. */
+export function toBody({ title, description }: RoadmapText) {
+  return { title: title.trim(), description: description.trim() || null };
+}
+
+export function useCreateRoadmap() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (text: RoadmapText) =>
+      request("post", "/roadmaps", { body: toBody(text) }),
+    onSettled: () => reloadList(client),
+  });
+}
+
+/** Send only what changed, so an edit from another tab is not overwritten. */
+export function useEditRoadmap(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<ReturnType<typeof toBody>>) =>
+      request("patch", "/roadmaps/{roadmap_id}", {
+        params: { roadmap_id: id },
+        body: changes,
+      }),
+    onSuccess: (saved) =>
+      updateList(client, (roadmaps) =>
+        roadmaps
+          .map((roadmap) => (roadmap.id === id ? saved : roadmap))
+          .sort(byLatest),
+      ),
+    onError: () => reloadList(client),
+  });
+}
+
+export function useDeleteRoadmap(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await request("delete", "/roadmaps/{roadmap_id}", {
+          params: { roadmap_id: id },
+        });
+      } catch (error) {
+        // Already gone, perhaps from an earlier try that lost its connection.
+        if (error instanceof ApiError && error.code === "NOT_FOUND") return;
+        throw error;
+      }
+    },
+    onSuccess: () =>
+      updateList(client, (roadmaps) =>
+        roadmaps.filter((roadmap) => roadmap.id !== id),
+      ),
+    onError: () => reloadList(client),
   });
 }

@@ -13,7 +13,16 @@ export const Menu = DropdownMenu.Root;
 export const MenuTrigger = DropdownMenu.Trigger;
 export const MenuChoices = DropdownMenu.RadioGroup;
 
-export function MenuContent({ children }: { children: ReactNode }) {
+export function MenuContent({
+  className,
+  onClosed,
+  children,
+}: {
+  className?: string;
+  /** Open a dialog here, so that closing it returns focus to the menu button. */
+  onClosed?: () => void;
+  children: ReactNode;
+}) {
   return (
     <>
       <DropdownMenu.Portal>
@@ -25,7 +34,11 @@ export function MenuContent({ children }: { children: ReactNode }) {
           align="end"
           sideOffset={8}
           collisionPadding={8}
-          className="flex max-h-[85dvh] w-screen flex-col gap-0.5 overflow-y-auto rounded-t-xl border-line bg-panel px-2 pt-3 pb-7 sm:w-80 sm:rounded-xl sm:border sm:p-2"
+          onCloseAutoFocus={onClosed}
+          className={cn(
+            "flex max-h-[85dvh] w-screen flex-col gap-0.5 overflow-y-auto rounded-t-xl border-line bg-panel px-2 pt-3 pb-7 sm:w-80 sm:rounded-xl sm:border sm:p-2",
+            className,
+          )}
         >
           <div className="mx-auto mb-2.5 h-1 w-9 shrink-0 rounded-sm bg-edge sm:hidden" />
           {children}

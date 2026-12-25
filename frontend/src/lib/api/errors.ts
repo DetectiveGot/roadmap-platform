@@ -28,6 +28,17 @@ export async function errorFromResponse(response: Response) {
   return new ApiError(UNEXPECTED_RESPONSE);
 }
 
+/**
+ * The change may have been saved even though it failed here. Anything else is a
+ * clear no from the backend.
+ */
+export function isUnconfirmed(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.code === NETWORK_ERROR || error.code === UNEXPECTED_RESPONSE)
+  );
+}
+
 const MESSAGES = new Map([
   [NETWORK_ERROR, "We couldn't reach the server. Check your connection."],
   ["UNAUTHORIZED", "Your session has ended. Sign in again to continue."],
