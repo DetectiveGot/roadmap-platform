@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
+import { ThemeSync } from "@/components/theme-sync";
 import { themeScript } from "@/lib/theme";
 import "@/styles/globals.css";
 
@@ -30,7 +31,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

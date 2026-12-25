@@ -1,7 +1,11 @@
 import { ApiError, errorFromResponse, NETWORK_ERROR } from "./errors";
 import type { paths } from "./schema";
 import { send } from "./send";
-import { refreshAndResend, withSessionLock } from "./session";
+import {
+  refreshAndResend,
+  reportSessionEnded,
+  withSessionLock,
+} from "./session";
 
 /*
  * These types read the API document, so a wrong address, a missing field or a
@@ -87,6 +91,7 @@ export async function request(
     // create is safe to send again here.
     if (response.status === 401) {
       response = await refreshAndResend(sendOnce, signal);
+      if (response.status === 401) reportSessionEnded();
     }
   }
 
