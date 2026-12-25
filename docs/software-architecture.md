@@ -13,7 +13,7 @@ The backend follows a Modular Monolith structure with lightweight Hexagonal Arch
 | Component                  | Technology                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------- |
 | Frontend                   | Next.js, TypeScript                                                           |
-| Dependency graph (frontend) | React Flow (`@xyflow/react`) for interaction, ELK.js (`elkjs`) proposed for layout |
+| Dependency graph (frontend) | React Flow (`@xyflow/react`) for interaction, Dagre (`@dagrejs/dagre`) for layout |
 | UI and styling (frontend)  | Tailwind CSS, shadcn/ui with Radix UI, Lucide icons                           |
 | Data loading (frontend)    | TanStack Query (`@tanstack/react-query`), see [frontend-design.md](frontend-design.md) |
 | Notes Rendering (frontend) | react-markdown, remark-gfm, remark-math, rehype-katex, KaTeX, rehype-sanitize |
@@ -49,7 +49,7 @@ The two roadmap reads supply the whole graph, including isolated nodes. Switchin
 
 The topic and edge lists are separate requests. After a hierarchy or dependency edit, refresh both lists. After a status change, refresh topic values and any displayed availability detail. If an edge refers to a missing topic or endpoints in different sibling groups, omit that edge and refresh both lists. If the discrepancy persists, show a recoverable error. Keep rendering scoped to the active roadmap when responses arrive out of order.
 
-React Flow renders the visible nodes, directed edges, selection and viewport. Configure it for navigation and disable node movement by pointer or keyboard, edge creation, reconnection and deletion on the canvas. ELK.js's layered layout is a good candidate for each sibling DAG. Supply node IDs, dimensions and directed edges, then map its output to temporary React Flow positions. Reuse positions on pan, zoom and selection. Recalculate when the group, topology or node dimensions change. Evaluate layout latency on the representative roadmap before finalizing ELK.js. [React Flow interaction options](https://reactflow.dev/api-reference/react-flow#interaction-props) · [React Flow's ELK.js example](https://reactflow.dev/examples/layout/elkjs)
+React Flow renders the visible nodes, directed edges, selection and viewport. Configure it for navigation and disable node movement by pointer or keyboard, edge creation, reconnection and deletion on the canvas. Dagre arranges each sibling DAG. Supply node IDs, dimensions and directed edges, then convert its output, which gives the centre of each node, to temporary React Flow positions. Run it in a Web Worker so that a large group does not freeze the page. Reuse positions on pan, zoom and selection. Recalculate when the group, topology or node dimensions change. Dagre was chosen over ELK.js after a [speed test](frontend-design.md#95-arranging-the-graph). [React Flow interaction options](https://reactflow.dev/api-reference/react-flow#interaction-props)
 
 ### 3.2 Modular Monolith
 

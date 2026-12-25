@@ -169,14 +169,14 @@ Each step ends with something that works and can be tried.
 | 1–3 | Setup, backend connection, sign-in and account menu (built) | FR-01, 02, 03, 23 |
 | 4 | Data loading, My roadmaps list | FR-05 |
 | 5 | Create, edit and delete roadmaps | FR-04, 06 |
-| 6 | Graph speed test with 500 topics and 1,000 dependencies | NFR-TEST-05 |
+| 6 | Graph speed test with 500 topics and 1,000 dependencies (done, see 9.5) | NFR-TEST-05 |
 | 7 | Roadmap layout, explorer, overview | FR-13, 15, 16, 18 |
 | 8 | Create, edit, move and delete topics | FR-07, 08, 09, 22 |
 | 9 | Topic workspace: status, prerequisites, resources | FR-10, 11, 12, 13, 14, 17, 19, 21 |
 | 10 | Notes | FR-20 |
 | 11 | Graph | FR-24 |
 
-The graph speed test comes early because a bad result could change the choice of layout engine.
+The graph speed test came early because a bad result could have changed the choice of layout engine.
 
 ## 9. Decisions made
 
@@ -216,6 +216,23 @@ Approved on 2026-12-25 with the step 5 designs in Figma.
 - **On phones**, each roadmap in the lower list shows its description on one line. The large card at the top shows up to three.
 
 Steps 8 and 9 follow the same rules for topics and resources.
+
+### 9.5 Arranging the graph
+
+**Chosen on 2026-12-25:** Dagre 3.1.5. The other choice was ELK.js 0.12.2. Both met the targets, and Dagre's download is about 18 KB compressed instead of 475 KB.
+
+| Median time to arrange one group | Target | Dagre | ELK.js |
+| --- | --- | --- | --- |
+| 100 topics, 200 dependencies | 0.3 s | 0.06 s | 0.14 s |
+| 500 topics, 1,000 dependencies | 2 s | 0.83 s | 0.47 s |
+| 100 topics, browser slowed 4 times | none | 0.27 s | 0.86 s |
+| 500 topics, browser slowed 4 times | none | 4.5 s | 3.0 s |
+
+Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on a real phone. Step 11 still has to test the finished graph.
+
+- **Arrange in the background** with a Web Worker, so a large group does not freeze the page.
+- **Topics without dependencies go in rows below the others.** Dagre alone stacks them in one tall column.
+- **A large group must not open fully zoomed out**, because its text is too small to read. How far out it opens still has to be designed before step 11.
 
 ## 10. Known limits
 
