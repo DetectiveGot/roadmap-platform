@@ -14,7 +14,7 @@ export function ErrorMessage({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-4 rounded-xl bg-panel px-6 py-16 text-center"
+      className="flex flex-col items-center gap-4 rounded-xl border border-outline bg-panel px-6 py-16 text-center"
     >
       <CircleAlert aria-hidden className="size-5 text-danger" />
       <div className="flex flex-col gap-1">

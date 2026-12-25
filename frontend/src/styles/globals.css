@@ -10,10 +10,12 @@
  */
 @theme static {
   --color-*: initial;
-  --color-bg: light-dark(#e9ece8, #101211);
+  --color-bg: light-dark(#f7f7f7, #101211);
   --color-panel: light-dark(#ffffff, #1a1d1b);
-  --color-raised: light-dark(#f1f4f0, #262a28);
-  --color-line: light-dark(#d5dad4, #363c38);
+  --color-raised: light-dark(#f3f3f3, #262a28);
+  --color-line: light-dark(#dfdfdf, #363c38);
+  /* Around anything filled that sits on `bg`, which is too pale to show it. */
+  --color-outline: light-dark(#ebebeb, transparent);
   --color-edge: light-dark(#7a847d, #6f7973);
   --color-fg: light-dark(#1b201d, #ecefec);
   --color-sub: light-dark(#47504a, #bac1bc);
@@ -23,7 +25,7 @@
   --color-link: light-dark(#1f6b4a, #7ccba5);
   --color-done: light-dark(#1f6b4a, #7ccba5);
   --color-brand: light-dark(#b04a12, #f0914a);
-  --color-track: light-dark(#d5dad4, #363c38);
+  --color-track: light-dark(#dfdfdf, #363c38);
   --color-danger: light-dark(#b3261e, #f59a92);
   --color-danger-fill: light-dark(#b3261e, #c2413a);
   --color-on-danger: #ffffff;

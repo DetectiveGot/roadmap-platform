@@ -20,7 +20,7 @@ export function RoadmapList() {
       <>
         <LatestRoadmap roadmap={latest} />
         {others.length > 0 && (
-          <ul className="divide-y divide-line rounded-xl bg-panel px-5 py-1 sm:px-8 sm:py-2">
+          <ul className="divide-y divide-line rounded-xl border border-outline bg-panel px-5 py-1 sm:px-8 sm:py-2">
             {others.map((roadmap) => (
               <RoadmapRow key={roadmap.id} roadmap={roadmap} />
             ))}
@@ -46,7 +46,7 @@ function LatestRoadmap({ roadmap }: { roadmap: Roadmap }) {
   return (
     <section
       aria-labelledby="latest-roadmap"
-      className="flex flex-col gap-4 rounded-xl bg-panel p-5 sm:gap-6 sm:p-8"
+      className="flex flex-col gap-4 rounded-xl border border-outline bg-panel p-5 sm:gap-6 sm:p-8"
     >
       <div className="flex flex-col gap-1 wrap-anywhere sm:gap-2">
         <p className="text-sm text-muted">
@@ -116,7 +116,7 @@ function RoadmapRow({ roadmap }: { roadmap: Roadmap }) {
 
 function NoRoadmaps() {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl bg-panel px-5 py-14 text-center sm:px-6 sm:py-18">
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-outline bg-panel px-5 py-14 text-center sm:px-6 sm:py-18">
       <h2 className="text-xl font-semibold">Create your first roadmap</h2>
       <p className="text-sub">
         Give it a title, then add the topics you want to learn.
@@ -129,7 +129,7 @@ function NoRoadmaps() {
 function LoadingRoadmaps() {
   return (
     <>
-      <div className="flex flex-col gap-4 rounded-xl bg-panel p-5 sm:p-8">
+      <div className="flex flex-col gap-4 rounded-xl border border-outline bg-panel p-5 sm:p-8">
         <p role="status" className="text-sm text-muted">
           Loading your roadmaps…
         </p>
@@ -137,7 +137,7 @@ function LoadingRoadmaps() {
         <div className="h-4 w-11/12 rounded-md bg-raised sm:w-120" />
         <div className="h-2 rounded-sm bg-raised sm:w-148" />
       </div>
-      <div className="flex flex-col gap-7 rounded-xl bg-panel px-5 py-6 sm:gap-8 sm:px-8 sm:py-7">
+      <div className="flex flex-col gap-7 rounded-xl border border-outline bg-panel px-5 py-6 sm:gap-8 sm:px-8 sm:py-7">
         {["w-55", "w-40", "w-48"].map((width) => (
           <div key={width} className="flex items-center justify-between">
             <div className={cn("h-4.5 rounded-md bg-raised", width)} />
