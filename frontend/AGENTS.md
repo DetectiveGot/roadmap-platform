@@ -47,13 +47,14 @@ src/
 ## TypeScript and state
 
 - Use strict TypeScript. No `any`, and no `as` to silence an error.
-- API types match `docs/api/openapi.yaml`. Never invent a field.
+- API types are generated from `docs/api/openapi.yaml`. Run `pnpm api:types` after it changes, and never edit `schema.d.ts` by hand.
 - Keep state as close as possible to where it is used. Do not store what can be calculated.
 - Put the selected topic, view and graph level in the URL, so refresh, Back and links work.
 
 ## Backend data
 
-- Load private data in the browser with `credentials: "include"`. In production the frontend server may be on another domain and cannot read the login cookies.
+- Call the backend only with `request()` from `lib/api/request.ts`. It sends the login cookies, refreshes an expired login and throws an `ApiError`.
+- Load private data in the browser. In production the frontend server may be on another domain and cannot read the login cookies.
 - Never read, store or log tokens.
 - When a request returns 401, refresh once and retry once. Only one refresh may run at a time, **including across tabs**, because reusing a refresh token signs the user out. Wait for the lock, retry the original request, and refresh only if it still returns 401.
 - Handle errors by their `code`, and write the user's message in the frontend. Some errors, such as an unknown address, are not JSON.
