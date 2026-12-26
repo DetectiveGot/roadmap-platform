@@ -109,11 +109,14 @@ Install pnpm 10. It downloads the Node.js version pinned in `frontend/pnpm-works
 
 ```powershell
 cd frontend
+Copy-Item .env.example .env.local
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open `http://localhost:3000`. Run `pnpm check` before committing. It runs lint, type checks, tests and a production build. The build downloads the fonts from Google, so it needs network access.
+In `.env.local`, use the same port as `PORT` in `backend/.env`.
+
+Open `http://localhost:3000`. After changing `docs/api/openapi.yaml`, run `pnpm api:types`. Run `pnpm check` before committing. It checks that the API types are up to date, then runs lint, type checks, tests and a production build. The build downloads the fonts from Google, so it needs network access.
 
 ## Backend authentication configuration
 

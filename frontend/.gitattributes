@@ -1,0 +1,2 @@
+# The check for outdated API types compares exact text, so keep LF on Windows.
+src/lib/api/schema.d.ts text eol=lf linguist-generated
