@@ -1,11 +1,9 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button, buttonStyles } from "@/components/button";
-import { Confirmation } from "@/components/confirmation";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/menu";
+import { useConfirmation } from "@/components/confirmation";
 import { ErrorMessage, Notice } from "@/components/message";
 import { ProgressBar } from "@/components/progress-bar";
 import { errorMessage, isUnconfirmed } from "@/lib/api/errors";
@@ -18,13 +16,12 @@ import {
   EditRoadmapDialog,
   NO_TEXT,
 } from "./roadmap-dialogs";
+import { type RoadmapActions, RoadmapMenu } from "./roadmap-menu";
 
 type OpenDialog =
   | { type: "create" }
   | { type: "edit"; roadmap: Roadmap }
   | { type: "delete"; roadmap: Roadmap };
-
-const CONFIRMATION_MS = 5_000;
 
 /** The whole My roadmaps screen. */
 export function RoadmapList() {
@@ -32,13 +29,7 @@ export function RoadmapList() {
   // Dialogs live here and not in a row, because reloading can move the row.
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [draft, setDraft] = useState(NO_TEXT);
-  const [deleted, setDeleted] = useState<Roadmap | null>(null);
-
-  useEffect(() => {
-    if (!deleted) return;
-    const timer = setTimeout(() => setDeleted(null), CONFIRMATION_MS);
-    return () => clearTimeout(timer);
-  }, [deleted]);
+  const confirm = useConfirmation();
 
   const openCreate = () => setDialog({ type: "create" });
   const close = () => setDialog(null);
@@ -125,26 +116,20 @@ export function RoadmapList() {
           roadmap={dialog.roadmap}
           onClose={close}
           onDeleted={() => {
-            setDeleted(dialog.roadmap);
+            confirm(`${dialog.roadmap.title} deleted`);
             close();
           }}
         />
       )}
-      <Confirmation text={deleted && `${deleted.title} deleted`} />
     </>
   );
 }
-
-type Actions = {
-  onEdit: (roadmap: Roadmap) => void;
-  onDelete: (roadmap: Roadmap) => void;
-};
 
 function Roadmaps({
   roadmaps: [latest, ...others],
   onCreate,
   ...actions
-}: { roadmaps: Roadmap[]; onCreate: () => void } & Actions) {
+}: { roadmaps: Roadmap[]; onCreate: () => void } & RoadmapActions) {
   if (!latest) return <NoRoadmaps onCreate={onCreate} />;
   return (
     <>
@@ -160,50 +145,10 @@ function Roadmaps({
   );
 }
 
-function RoadmapMenu({
-  roadmap,
-  className,
-  onEdit,
-  onDelete,
-}: { roadmap: Roadmap; className?: string } & Actions) {
-  const chosen = useRef<((roadmap: Roadmap) => void) | null>(null);
-  return (
-    <Menu>
-      {/* The negative margin keeps the large tap area from taking up space. */}
-      <MenuTrigger
-        aria-label={`Actions for ${roadmap.title}`}
-        className={cn(
-          "relative -m-3 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md -outline-offset-4",
-          className,
-        )}
-      >
-        <Ellipsis aria-hidden className="size-5 sm:size-4" />
-      </MenuTrigger>
-      <MenuContent
-        className="sm:w-70"
-        onClosed={() => {
-          chosen.current?.(roadmap);
-          chosen.current = null;
-        }}
-      >
-        <MenuItem onSelect={() => (chosen.current = onEdit)}>
-          Edit roadmap
-        </MenuItem>
-        <MenuItem
-          className="text-danger"
-          onSelect={() => (chosen.current = onDelete)}
-        >
-          Delete roadmap
-        </MenuItem>
-      </MenuContent>
-    </Menu>
-  );
-}
-
 function LatestRoadmap({
   roadmap,
   ...actions
-}: { roadmap: Roadmap } & Actions) {
+}: { roadmap: Roadmap } & RoadmapActions) {
   return (
     <section
       aria-labelledby="latest-roadmap"
@@ -255,7 +200,7 @@ function LatestRoadmap({
 function RoadmapRow({
   roadmap,
   ...actions
-}: { roadmap: Roadmap } & Actions) {
+}: { roadmap: Roadmap } & RoadmapActions) {
   return (
     <li className="relative grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-2 py-4 sm:grid-cols-[1fr_10rem_2.75rem_5.5rem_auto] sm:gap-x-6 sm:gap-y-1 sm:py-5">
       {/* The link covers the whole row, so all of it can be clicked. */}

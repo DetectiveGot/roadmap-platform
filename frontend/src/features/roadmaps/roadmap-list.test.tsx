@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Roadmap } from "@/lib/api/roadmaps";
 import { RoadmapList } from "./roadmap-list";
@@ -39,7 +40,9 @@ afterEach(() => {
 function open() {
   render(
     <DataProvider>
-      <RoadmapList />
+      <ConfirmationProvider>
+        <RoadmapList />
+      </ConfirmationProvider>
     </DataProvider>,
   );
 }

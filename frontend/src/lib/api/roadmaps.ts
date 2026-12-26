@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { ApiError } from "./errors";
 import { request } from "./request";
 import type { components } from "./schema";
@@ -13,11 +14,25 @@ export type RoadmapText = { title: string; description: string };
 
 const LIST = ["roadmaps"];
 
+/** Starts the key of everything in one roadmap, so all of it can reload at once. */
+export const roadmapKey = (id: string) => ["roadmap", id];
+
 /** The user's roadmaps, most recently active first. */
 export function useRoadmaps() {
   return useQuery({
     queryKey: LIST,
     queryFn: ({ signal }) => request("get", "/roadmaps", { signal }),
+  });
+}
+
+export function useRoadmap(id: string) {
+  return useQuery({
+    queryKey: roadmapKey(id),
+    queryFn: ({ signal }) =>
+      request("get", "/roadmaps/{roadmap_id}", {
+        params: { roadmap_id: id },
+        signal,
+      }),
   });
 }
 
@@ -65,19 +80,25 @@ export function useEditRoadmap(id: string) {
         params: { roadmap_id: id },
         body: changes,
       }),
-    onSuccess: (saved) =>
+    onSuccess: (saved) => {
+      client.setQueryData(roadmapKey(id), saved);
       updateList(client, (roadmaps) =>
         roadmaps
           .map((roadmap) => (roadmap.id === id ? saved : roadmap))
           .sort(byLatest),
-      ),
+      );
+    },
     onError: () => reloadList(client),
+    // Only the roadmap itself: its topics did not change.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: roadmapKey(id), exact: true });
+    },
   });
 }
 
 export function useDeleteRoadmap(id: string) {
   const client = useQueryClient();
-  return useMutation({
+  const remove = useMutation({
     mutationFn: async () => {
       try {
         await request("delete", "/roadmaps/{roadmap_id}", {
@@ -89,10 +110,25 @@ export function useDeleteRoadmap(id: string) {
         throw error;
       }
     },
-    onSuccess: () =>
+    onSuccess: () => {
       updateList(client, (roadmaps) =>
         roadmaps.filter((roadmap) => roadmap.id !== id),
-      ),
-    onError: () => reloadList(client),
+      );
+      client.removeQueries({ queryKey: roadmapKey(id), type: "inactive" });
+    },
+    onError: () => {
+      reloadList(client);
+      void client.invalidateQueries({ queryKey: roadmapKey(id) });
+    },
   });
+
+  // The roadmap's own page still shows its data until the user has left. Then
+  // remove that too, so the Back button cannot show a deleted roadmap.
+  const { isSuccess } = remove;
+  useEffect(() => {
+    if (!isSuccess) return;
+    return () => client.removeQueries({ queryKey: roadmapKey(id) });
+  }, [client, id, isSuccess]);
+
+  return remove;
 }
