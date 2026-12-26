@@ -147,15 +147,17 @@ test("hides the page when another tab logs out", async () => {
   open();
   await screen.findByText("Private page");
   answers["GET /auth/me"] = signedOut;
-  const otherTab = new BroadcastChannel("logout");
+  const otherTab = new BroadcastChannel("session");
   otherTab.postMessage(null);
   await screen.findByText("Plan what you learn");
   otherTab.close();
 });
 
 test("tells other tabs about logging out", async () => {
-  const otherTab = new BroadcastChannel("logout");
-  const told = new Promise((resolve) => (otherTab.onmessage = resolve));
+  const otherTab = new BroadcastChannel("session");
+  const told = new Promise<void>((resolve) => {
+    otherTab.onmessage = ({ data }) => data === null && resolve();
+  });
   open();
   await chooseLogOut();
   await told;
@@ -198,4 +200,36 @@ test("a late answer does not turn logging out into an ended session", async () =
     await late;
   });
   await waitFor(() => screen.getByText("Plan what you learn"));
+});
+
+test("switches user when someone else signs in from another tab", async () => {
+  open();
+  await screen.findByText("Private page");
+  const otherTab = new BroadcastChannel("session");
+
+  // The same user in another tab changes nothing, so tabs never loop.
+  answers["GET /auth/me"] = broken;
+  otherTab.postMessage("1");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByText("Private page")).toBeDefined();
+
+  let answerNow: (() => void) | undefined;
+  answers["GET /auth/me"] = () =>
+    new Promise((resolve) => {
+      answerNow = () =>
+        resolve(
+          Response.json({ id: "2", name: "Kim", email: "kim@example.org" }),
+        );
+    });
+  otherTab.postMessage("2");
+  await waitFor(() => expect(screen.queryByText("Private page")).toBeNull());
+
+  const heard = new Promise((resolve) => {
+    otherTab.onmessage = ({ data }) => resolve(data);
+  });
+  await waitFor(() => expect(answerNow).toBeDefined());
+  answerNow?.();
+  await screen.findByText("Private page");
+  expect(await heard).toBe("2");
+  otherTab.close();
 });

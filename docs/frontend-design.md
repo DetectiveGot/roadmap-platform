@@ -1,0 +1,211 @@
+# Frontend Design
+
+**Status: approved on 2026-12-25.**
+
+This document covers the choices that are expensive to change later: addresses, page layout, data and state. Smaller choices, such as exact component names, are made while building.
+
+| Already decided elsewhere | Where |
+| --- | --- |
+| What the product does | [functional-requirements.md](functional-requirements.md) |
+| How screens look | Figma, and [design-brief.md](ux-ui/design-brief.md) |
+| Backend endpoints and data | [openapi.yaml](api/openapi.yaml) |
+| How the graph is drawn | [software-architecture.md](software-architecture.md#dependency-graph-viewer) |
+| Code rules | [frontend/AGENTS.md](../frontend/AGENTS.md) |
+
+## 1. Routes
+
+| Address | Screen |
+| --- | --- |
+| `/` | My roadmaps |
+| `/roadmaps/[roadmapId]` | Roadmap overview |
+| `/roadmaps/[roadmapId]/topics/[topicId]` | Topic workspace |
+| `/roadmaps/[roadmapId]/graph` | Dependency graph, top level |
+| `/roadmaps/[roadmapId]/graph?group=[topicId]` | Graph of the subtopics inside that topic |
+| `/roadmaps/[roadmapId]/graph?topic=[topicId]` | Graph at the level that topic belongs to, with the topic selected and its details panel open |
+
+- **`group` and `topic` are never needed together.** Topics can be selected at every level. The address then changes from `group` to `topic`, and the level stays the same, because it is always the selected topic's parent. Closing the details panel changes it back. Storing both could produce an address that contradicts itself.
+- **Sign-in has no address.** It appears in place of any private page. The backend always returns to `/` after Google.
+- **Dialogs and menus have no address.** They open over the current page.
+- **Addresses use IDs, not names.** Names can repeat and change, and the backend finds everything by ID.
+- **A wrong or deleted ID** shows the "Page unavailable" or "Topic deleted" screen, with a way back.
+
+### Back button
+
+- Opening a page or another graph level adds a step, so Back returns to it.
+- Selecting a node in the graph replaces the current step, so Back does not replay every click.
+- The Explorer / Graph switch keeps the selected topic. With nothing selected, Explorer opens the overview.
+
+## 2. Page layout
+
+```text
+src/app/
+  layout.tsx                          fonts and theme
+  (app)/
+    layout.tsx                        sign-in check, shared data
+    page.tsx                          My roadmaps
+    roadmaps/[roadmapId]/
+      layout.tsx                      loads the roadmap, remembers open branches
+      (explorer)/
+        layout.tsx                    top bar, roadmap bar, topic explorer
+        page.tsx                      overview
+        topics/[topicId]/page.tsx     topic workspace
+      graph/page.tsx                  graph, with its own top bar on desktop
+```
+
+Folders in `(brackets)` group pages and do not appear in the address.
+
+Next.js keeps a `layout.tsx` in place while the page inside it changes. That gives us two things:
+
+- **The explorer stays put** between topics, with its scroll position and open branches.
+- **Open branches survive a visit to the graph**, as FR-24 requires. They are remembered in the outer `[roadmapId]` layout, because the explorer itself is not on the desktop graph screen.
+
+In Figma, the desktop graph fills the window and has no normal top bar. On phones it keeps the usual bars. The top bar therefore moves out of `(app)/layout.tsx`, where step 3 put it, and into the pages that show it.
+
+## 3. Where code lives
+
+| Folder | Contains |
+| --- | --- |
+| `app/` | Matches an address to a screen, and combines features. No logic. |
+| `features/auth` | Sign-in and account menu (built) |
+| `features/roadmaps` | Roadmap list, overview, roadmap dialogs |
+| `features/topics` | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
+| `features/graph` | Graph canvas, group path, details panel |
+| `components/` | Shared pieces that know nothing about roadmaps |
+| `lib/api/` | Backend connection, and one file per kind of data with its reads and changes |
+
+Topics are needed by all three features. Their reads and changes live in `lib/api`, so no feature has to import another. The graph's details panel also needs the status menu from `features/topics`. The page passes it in.
+
+### Main pieces of each screen
+
+| Screen | Pieces | Shared pieces it needs first |
+| --- | --- | --- |
+| My roadmaps | Latest roadmap, roadmap rows, create / edit / delete dialogs | Dialog, text field, progress bar, menu (built), error message (built) |
+| Explorer | Topic tree, add button, topic menu, drag to move, phone sheet | Status icon, sheet |
+| Overview | Progress strip, status counts, Ready to study, Blocked for now | Status icon |
+| Topic | Heading, status menu, blocked explanation, notes, prerequisites, needed for, resources. On phones, notes, prerequisites and resources are tabs. | Tabs |
+| Graph | Canvas, topic node, group path, zoom controls, details panel | Status icon |
+
+## 4. Loading data
+
+Private data loads in the browser, not on the Next.js server, because the server may be on another domain in production and cannot see the login cookies.
+
+### What each screen reads
+
+| Data | Endpoint | Used by |
+| --- | --- | --- |
+| Roadmap list | `GET /roadmaps` | My roadmaps |
+| One roadmap | `GET /roadmaps/{id}` | Every roadmap screen |
+| **All topics of a roadmap** | `GET /roadmaps/{id}/topics` | Explorer, overview, topic, graph |
+| All dependencies of a roadmap | `GET /roadmaps/{id}/dependencies` | Topic (prerequisites, needed for), graph |
+| Why a topic is blocked | `GET /topics/{id}/availability` | Overview, topic, graph details |
+| Note | `GET /topics/{id}/note` | Topic |
+| Resources | `GET /topics/{id}/resources` | Topic |
+
+**The topic list is the centre of the app.** It arrives once with every topic's title, parent, status, progress and availability. The explorer, topic page and graph all read the same copy, so they cannot disagree, and moving between topics does not wait for the topic itself.
+
+These endpoints are not needed, because the list already answers them: `GET /topics/{id}`, `GET /roadmaps/{id}/available-topics`, `GET /topics/{id}/progress` and `GET /roadmaps/{id}/progress`. `GET /resources/{id}` is covered by the resource list.
+
+### What the frontend may work out
+
+- **Percentages and availability always come from the backend.**
+- **Simple counts come from the topic list**, such as "4 Completed" or "6 of 19 topics learned". No endpoint gives the counts for each status.
+- **Ready to study** shows topics without subtopics that are available and not started or in progress. In progress comes first.
+
+## 5. Changing data
+
+After a successful change, the affected data is loaded again. The frontend does not guess the result, because one change can affect many topics. Completing a topic can change its parent's progress and unblock others.
+
+| Change | Load again |
+| --- | --- |
+| Create, edit or delete a roadmap | Roadmap list, and that roadmap |
+| Create, edit, move or delete a topic | Everything in that roadmap, and the roadmap list |
+| Change a learning status | Everything in that roadmap, and the roadmap list |
+| Add or remove a prerequisite | Everything in that roadmap, and the roadmap list |
+| Add, edit or delete a resource | That topic's resources, and the roadmap list |
+| Save or delete a note | The roadmap list only. The editor keeps its own text. |
+
+"Everything in that roadmap" means the roadmap, topics, dependencies and blocked explanations. Notes and resources are separate, so a status change never reloads a note while someone is writing. The roadmap list is always included because every change moves a roadmap to the top. Only data on screen loads at once. The rest loads when it is next needed.
+
+### Rules
+
+- **Changes are never sent again automatically**, not even after coming back online. If the connection drops, the lists reload and the user decides.
+- **Reads may be tried once more** after a lost connection.
+- **The old data stays visible** while new data loads, or if reloading fails.
+- **The interface waits for the backend** before showing a change as done. Showing it early can be added later if the wait is noticeable.
+- **Signing out clears all loaded data**, so the next person never sees it.
+
+## 6. Where state lives
+
+| State | Lives in | Why |
+| --- | --- | --- |
+| Roadmap, topic, view, graph level | Address | Refresh, Back and links work |
+| Data from the backend | Shared data cache | One copy for every screen |
+| Theme, explorer hidden or shown | Browser storage (`localStorage`) | Remembered on the device (FR-18, FR-23) |
+| Open branches in the explorer | `[roadmapId]` layout | Kept while using the roadmap |
+| Open dialog, form text, Write or Preview, phone tab | The component itself | Nothing else needs it |
+| Zoom and pan | The graph itself | FR-24 says not to save it |
+| Note text that is not saved yet | The editor, with a copy in `sessionStorage` | See section 7 |
+
+No separate state library is needed.
+
+## 7. Notes
+
+Notes save by themselves, so they need the most care.
+
+- Saving starts about one second after typing stops, and when leaving the topic.
+- Only one save runs at a time. If the text changed meanwhile, the newest text is sent next.
+- The screen shows Saving, Saved or the problem. A failed save keeps the text and offers to try again.
+- Leaving with unsaved text shows the "Leave with unsaved note" dialog.
+- **If the session ends while writing**, the sign-in screen replaces the page. The unsaved text is kept in `sessionStorage` under the user's ID and offered back after signing in. It is removed once saved, on logout, and when the tab closes.
+- **Two tabs editing one note:** the last save wins, because the API cannot detect the conflict.
+- A 404 for the note means "no note yet" when the topic exists.
+
+## 8. Build order
+
+Each step ends with something that works and can be tried.
+
+| Step | Adds | Requirements |
+| --- | --- | --- |
+| 1–3 | Setup, backend connection, sign-in and account menu (built) | FR-01, 02, 03, 23 |
+| 4 | Data loading, My roadmaps list | FR-05 |
+| 5 | Create, edit and delete roadmaps | FR-04, 06 |
+| 6 | Graph speed test with 500 topics and 1,000 dependencies | NFR-TEST-05 |
+| 7 | Roadmap layout, explorer, overview | FR-13, 15, 16, 18 |
+| 8 | Create, edit, move and delete topics | FR-07, 08, 09, 22 |
+| 9 | Topic workspace: status, prerequisites, resources | FR-10, 11, 12, 13, 14, 17, 19, 21 |
+| 10 | Notes | FR-20 |
+| 11 | Graph | FR-24 |
+
+The graph speed test comes early because a bad result could change the choice of layout engine.
+
+## 9. Decisions made
+
+### 9.1 How to load and refresh data
+
+| | TanStack Query | SWR | Write our own |
+| --- | --- | --- | --- |
+| One shared copy of each piece of data | Yes | Yes | We build it |
+| Reload a whole group, such as "everything in this roadmap" | Built in | Possible, with a filter we write | We build it |
+| Ignore answers that arrive too late | Yes | Yes | We build it, and it is easy to get wrong |
+| Handling for changes (saving, failed) | More complete | Basic | We build it |
+| Size and things to learn | Most | Less | No package, but the most code to maintain |
+
+**Chosen: TanStack Query.** Section 5 depends on reloading groups of data, which it does directly. It is MIT licensed, has no install scripts and supports our React version.
+
+One default must be changed: it holds changes made while offline and sends them later, which breaks our rule about never resending.
+
+### 9.2 Keeping unsaved note text after the session ends
+
+**Chosen: yes, in `sessionStorage`** (section 7). The trade-off is that unsaved text sits in the browser until it is saved or the tab closes. Without it, writing done as a session ends is lost.
+
+### 9.3 "Blocked for now" on the overview
+
+Each blocked topic shows what it needs, and the API only answers that for one topic at a time. A large roadmap could need hundreds of requests.
+
+**Chosen:** show the first five blocked topics, with a "Show more" button. The other choice was an endpoint that answers for the whole roadmap, which means backend work.
+
+## 10. Known limits
+
+- **Addresses contain long IDs.** Readable ones would need backend changes.
+- **The whole roadmap's topics reload after each change.** This is simple and always correct. It should be measured with 500 topics in step 7.
+- **Next.js cannot block every way of leaving a page.** Links and closing the tab can be caught, but the Back button needs testing in step 10. The `sessionStorage` copy limits the damage.
