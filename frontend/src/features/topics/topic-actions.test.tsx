@@ -124,7 +124,11 @@ async function open(topicId?: string) {
   await screen.findByRole("heading", { name: topicId ?? "Overview page" });
 }
 
-const row = (name: string) => screen.queryByRole("link", { name: new RegExp(`^${name}`) });
+/** In the explorer, because the page can list the same topic. */
+const row = (name: string) =>
+  within(screen.getByRole("complementary", { hidden: true })).queryByRole("link", {
+    name: new RegExp(`^${name}`),
+  });
 const dialog = () => within(screen.getByRole("dialog"));
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));

@@ -3,10 +3,10 @@
 import { ChevronRight, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { Button, buttonStyles } from "@/components/button";
+import { type ReactNode, useState } from "react";
+import { buttonStyles } from "@/components/button";
 import { useConfirmation } from "@/components/confirmation";
+import { ShowMoreList } from "@/components/show-more-list";
 import { STATUS_LABELS, StatusIcon } from "@/components/status-icon";
 import { type Roadmap, useRoadmap } from "@/lib/api/roadmaps";
 import { type Topic, useAvailability, useTopics } from "@/lib/api/topics";
@@ -110,10 +110,10 @@ function NextTopics({
             Ready to study
           </h2>
           <ShowMoreList
-            topics={ready}
+            items={ready}
             firstCount={3}
             className="flex flex-col gap-3 md:gap-4"
-            renderTopic={(topic, index) => (
+            renderItem={(topic, index) => (
               <ReadyTopic
                 key={topic.id}
                 topic={topic}
@@ -135,57 +135,14 @@ function NextTopics({
             plan.
           </p>
           <ShowMoreList
-            topics={blocked}
+            items={blocked}
             firstCount={5}
             className="divide-y divide-line"
-            renderTopic={(topic) => (
+            renderItem={(topic) => (
               <BlockedTopic key={topic.id} roadmapId={roadmapId} topic={topic} />
             )}
           />
         </section>
-      )}
-    </>
-  );
-}
-
-const MORE = 10;
-
-/** Each item must contain exactly one link. */
-function ShowMoreList<T extends Topic>({
-  topics,
-  firstCount,
-  className,
-  renderTopic,
-}: {
-  topics: T[];
-  firstCount: number;
-  className: string;
-  renderTopic: (topic: T, index: number) => ReactNode;
-}) {
-  const [count, setCount] = useState(firstCount);
-  const list = useRef<HTMLUListElement>(null);
-
-  function showMore() {
-    // Draw the new items now, so focus can move to the first one. The button
-    // may be gone, and keyboard users continue where the new items start.
-    flushSync(() => setCount(count + MORE));
-    list.current?.querySelectorAll("a")[count]?.focus();
-  }
-
-  return (
-    <>
-      <ul ref={list} className={className}>
-        {topics.slice(0, count).map(renderTopic)}
-      </ul>
-      {topics.length > count && (
-        <div className="flex items-center gap-3.5 pt-1">
-          <Button variant="secondary" className="h-11 md:h-10" onClick={showMore}>
-            Show more
-          </Button>
-          <p className="text-sm text-muted">
-            Showing {count} of {topics.length}
-          </p>
-        </div>
       )}
     </>
   );
