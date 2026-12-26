@@ -14,6 +14,7 @@ The backend follows a Modular Monolith structure with lightweight Hexagonal Arch
 | -------------------------- | ----------------------------------------------------------------------------- |
 | Frontend                   | Next.js, TypeScript                                                           |
 | Dependency graph (frontend) | React Flow (`@xyflow/react`) for interaction, ELK.js (`elkjs`) proposed for layout |
+| UI and styling (frontend)  | Tailwind CSS, shadcn/ui with Radix UI, Lucide icons                           |
 | Notes Rendering (frontend) | react-markdown, remark-gfm, remark-math, rehype-katex, KaTeX, rehype-sanitize |
 | Backend                    | Go                                                                            |
 | HTTP Framework             | Fiber                                                                         |
