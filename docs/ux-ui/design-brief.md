@@ -155,6 +155,7 @@ Avoid directly copying these products, excessive decoration, unnecessary gradien
 The MVP uses a provisional visual identity, approved on 2026-12-16 and recorded in Figma:
 
 - A dark app background with rounded panels for the explorer and the workspace.
+- In Light, a near-white neutral background (`#f7f7f7`) with a thin outline around white panels, approved on 2026-12-25.
 - Filled buttons without borders: a green primary button and grey secondary buttons.
 - One orange brand accent for the logo and progress bars.
 - Learning statuses use distinct icon shapes; Completed is green and In Progress is orange.

@@ -35,7 +35,7 @@ export function AccountMenu() {
     <Menu onOpenChange={() => setError(null)}>
       <MenuTrigger
         aria-label="Account"
-        className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-raised text-sm font-semibold uppercase sm:size-9"
+        className="flex size-11 cursor-pointer items-center justify-center rounded-full border border-outline bg-raised text-sm font-semibold uppercase sm:size-9"
       >
         {initial}
       </MenuTrigger>

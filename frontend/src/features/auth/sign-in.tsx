@@ -19,7 +19,7 @@ export function SignIn({ reason }: { reason: SignInReason }) {
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-10">
-      <div className="flex w-full max-w-110 flex-col gap-6 sm:rounded-xl sm:bg-panel sm:p-10">
+      <div className="flex w-full max-w-110 flex-col gap-6 sm:rounded-xl sm:border sm:border-outline sm:bg-panel sm:p-10">
         <p className="text-lg font-semibold text-brand">Roadmap</p>
         <div className="flex flex-col gap-2">
           <h1
@@ -38,7 +38,7 @@ export function SignIn({ reason }: { reason: SignInReason }) {
         {reason === "failed" && (
           <p
             role="alert"
-            className="flex gap-2.5 rounded-md bg-panel px-3.5 py-3.5 text-sm sm:bg-raised"
+            className="flex gap-2.5 rounded-md border border-outline bg-panel px-3.5 py-3.5 text-sm sm:border-transparent sm:bg-raised"
           >
             <CircleAlert
               aria-hidden

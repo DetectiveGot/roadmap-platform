@@ -68,7 +68,8 @@ src/
 
 - Style with Tailwind. Define the named tokens once in `styles/` and use them for colour, spacing, text size and corner radius. No one-off values such as `p-[13px]` or `text-[#2e825d]`.
 - When a long list of classes repeats, make a component instead of copying it.
-- Colour names come from Figma's `Proposal · theme`: `bg`, `panel`, `raised`, `line`, `edge`, `fg`, `sub`, `muted`, `action`, `onAction`, `link`, `done`, `brand`, `track`, `danger`, `dangerFill`, `onDanger`.
+- Colour names come from Figma's `Proposal · theme`: `bg`, `panel`, `raised`, `line`, `outline`, `edge`, `fg`, `sub`, `muted`, `action`, `onAction`, `link`, `done`, `brand`, `track`, `danger`, `dangerFill`, `onDanger`.
+- Anything filled with `panel` or `raised` that sits directly on `bg` also has a 1 px `outline` border. It shows only in Light.
 - `action` is for buttons, `brand` for the logo and progress bars, `danger` for destructive actions and errors.
 - Check every screen in Light and Dark. Apply the saved theme before the first paint.
 

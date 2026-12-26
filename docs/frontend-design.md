@@ -130,7 +130,7 @@ After a successful change, the affected data is loaded again. The frontend does 
 
 - **Changes are never sent again automatically**, not even after coming back online. If the connection drops, the lists reload and the user decides.
 - **Reads may be tried once more** after a lost connection.
-- **The old data stays visible** while new data loads, or if reloading fails.
+- **The old data stays visible** while new data loads, or if reloading fails. A failed reload shows "This list may be out of date" above it, with Try again.
 - **The interface waits for the backend** before showing a change as done. Showing it early can be added later if the wait is noticeable.
 - **Signing out clears all loaded data**, so the next person never sees it.
 
@@ -203,6 +203,19 @@ One default must be changed: it holds changes made while offline and sends them 
 Each blocked topic shows what it needs, and the API only answers that for one topic at a time. A large roadmap could need hundreds of requests.
 
 **Chosen:** show the first five blocked topics, with a "Show more" button. The other choice was an endpoint that answers for the whole roadmap, which means backend work.
+
+### 9.4 Saving, and losing the connection
+
+Approved on 2026-12-25 with the step 5 designs in Figma.
+
+- **While sending a change**, the button says "Saving…" or "Deleting…". Neither it nor Cancel can be pressed, because cancelling might not stop the change. A request gives up after 60 seconds.
+- **If the connection drops while creating**, the text stays and the message asks the user to check the list first, so nothing is created twice. "Check my list" closes the dialog, and opening Create again brings the text back.
+- **If it drops while editing or deleting**, the user can simply try again. Repeating either one does no harm, and deleting something already gone counts as deleted.
+- **Creating a roadmap opens it.** Deleting one returns to My roadmaps with a short confirmation.
+- **An edit sends only the fields that changed**, so it does not overwrite a change made in another tab.
+- **On phones**, each roadmap in the lower list shows its description on one line. The large card at the top shows up to three.
+
+Steps 8 and 9 follow the same rules for topics and resources.
 
 ## 10. Known limits
 
