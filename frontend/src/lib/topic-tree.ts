@@ -108,3 +108,83 @@ export function statusesByGroup(topics: Topic[]) {
   }
   return groups;
 }
+
+/** A roadmap has at most this many levels of topics. */
+const MAX_LEVELS = 3;
+
+export function canHaveSubtopics(topics: Topic[], id: string) {
+  return ancestorsOf(topics, id).length + 1 < MAX_LEVELS;
+}
+
+/** Everything below this topic, on every level. */
+export function descendantsOf(topics: Topic[], id: string) {
+  const groups = groupByParent(topics);
+  const below = (parent: string): Topic[] =>
+    (groups.get(parent) ?? []).flatMap((topic) => [topic, ...below(topic.id)]);
+  return below(id);
+}
+
+export type Destination = {
+  /** `null` is the top level of the roadmap. */
+  id: string | null;
+  title: string;
+  /** 0 for the top level and the topics on it. */
+  depth: number;
+  problem: "current" | "too-deep" | null;
+};
+
+/**
+ * Every place in the roadmap for "Move to…", in the explorer's order. The topic
+ * itself and everything inside it are left out.
+ */
+export function destinationsFor(topics: Topic[], moved: Topic): Destination[] {
+  const groups = groupByParent(topics);
+  const levelsOf = (id: string): number =>
+    1 + Math.max(0, ...(groups.get(id) ?? []).map((topic) => levelsOf(topic.id)));
+  const levels = levelsOf(moved.id);
+
+  /** `level` counts from 1. The top level itself is 0. */
+  const problemAt = (id: string | null, level: number) =>
+    id === moved.parent_id
+      ? "current"
+      : level + levels > MAX_LEVELS
+        ? "too-deep"
+        : null;
+  const visit = (parent: string | null, level: number): Destination[] =>
+    (groups.get(parent) ?? [])
+      .filter(({ id }) => id !== moved.id)
+      .flatMap(({ id, title }) => [
+        { id, title, depth: level - 1, problem: problemAt(id, level) },
+        ...visit(id, level + 1),
+      ]);
+  return [
+    { id: null, title: "Top level", depth: 0, problem: problemAt(null, 0) },
+    ...visit(null, 1),
+  ];
+}
+
+/** The other topics whose status changes when this topic moves. */
+export function effectsOfMove(
+  topics: Topic[],
+  moved: Topic,
+  parentId: string | null,
+) {
+  const parent = topics.find(({ id }) => id === parentId);
+  return {
+    /** It has no subtopics yet, so it loses its own status. */
+    newParent: parent && isLeaf(parent) ? parent : undefined,
+    /** Its last subtopic leaves, so it becomes "Not started". */
+    emptied:
+      parentId === moved.parent_id ? undefined : parentLeftEmpty(topics, moved),
+  };
+}
+
+/** The parent, if this is its only subtopic. */
+export function parentLeftEmpty(topics: Topic[], removed: Topic) {
+  const siblings = topics.filter(
+    ({ parent_id }) => parent_id === removed.parent_id,
+  );
+  return siblings.length === 1
+    ? topics.find(({ id }) => id === removed.parent_id)
+    : undefined;
+}

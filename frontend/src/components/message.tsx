@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -23,6 +23,25 @@ export function ErrorMessage({
         <p className="text-sub">{description}</p>
       </div>
       {children}
+    </div>
+  );
+}
+
+/** Something to know before going on. Not a problem. */
+export function InfoNote({
+  title,
+  children,
+}: {
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex gap-2.5 rounded-lg bg-raised p-3.5 text-sm">
+      <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-sub" />
+      <div className="flex flex-1 flex-col gap-0.5 wrap-anywhere">
+        {title && <p className="font-semibold text-fg">{title}</p>}
+        <p className="text-sub">{children}</p>
+      </div>
     </div>
   );
 }

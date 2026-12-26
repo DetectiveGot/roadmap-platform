@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Topic } from "@/lib/api/topics";
 import { ExplorerFrame } from "./explorer-frame";
 import { setExplorerHidden } from "./explorer-visibility";
 import { OpenBranchesProvider } from "./open-branches";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 const time = "2020-01-05T00:00:00Z";
 const roadmap = {
@@ -39,6 +42,12 @@ const topics = [
   topic("Trees", { parent_id: "Models", available: false }),
 ];
 
+const stored = (path: string) =>
+  path.endsWith("/topics")
+    ? topics
+    : path.endsWith("/dependencies")
+      ? []
+      : roadmap;
 const failure = (status: number, code: string) =>
   Response.json({ code, message: "" }, { status });
 let answer: (path: string) => Response | Promise<Response>;
@@ -47,7 +56,7 @@ let isPhone: boolean;
 beforeEach(() => {
   isPhone = false;
   answer = (path) =>
-    Response.json(path.endsWith("/topics") ? topics : roadmap);
+    Response.json(stored(path));
   vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
   vi.stubGlobal("fetch", async (url: string) => answer(new URL(url).pathname));
   vi.stubGlobal("matchMedia", () => ({ matches: isPhone }));
@@ -63,15 +72,17 @@ afterEach(() => {
 function page(selectedId?: string, isExplorerPage = true) {
   return (
     <DataProvider>
-      <OpenBranchesProvider
-        roadmapId="r"
-        selectedId={selectedId}
-        isExplorerPage={isExplorerPage}
-      >
-        <ExplorerFrame roadmapId="r" selectedId={selectedId} topBar={null}>
-          <input aria-label="Note" />
-        </ExplorerFrame>
-      </OpenBranchesProvider>
+      <ConfirmationProvider>
+        <OpenBranchesProvider
+          roadmapId="r"
+          selectedId={selectedId}
+          isExplorerPage={isExplorerPage}
+        >
+          <ExplorerFrame roadmapId="r" selectedId={selectedId} topBar={null}>
+            <input aria-label="Note" />
+          </ExplorerFrame>
+        </OpenBranchesProvider>
+      </ConfirmationProvider>
     </DataProvider>
   );
 }
@@ -166,7 +177,7 @@ test("offers to try again when only the topics fail to load", async () => {
   render(page());
   await screen.findByText("This roadmap didn’t load");
   answer = (path) =>
-    Response.json(path.endsWith("/topics") ? topics : roadmap);
+    Response.json(stored(path));
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByRole("link", { name: /^Limits/ });
 });

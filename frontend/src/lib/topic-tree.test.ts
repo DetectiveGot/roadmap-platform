@@ -3,7 +3,10 @@ import type { LearningStatus, Topic } from "@/lib/api/topics";
 import {
   ancestorsOf,
   blockedTopics,
+  canHaveSubtopics,
   countStatuses,
+  destinationsFor,
+  effectsOfMove,
   readyToStudy,
   statusesByGroup,
 } from "./topic-tree";
@@ -86,4 +89,55 @@ test("finds every topic above one, closest first", () => {
   const deep = [...topics, topic("shapes", "matrices", "not_started")];
   expect(ids(ancestorsOf(deep, "shapes"))).toEqual(["matrices", "maths"]);
   expect(ancestorsOf(deep, "unknown")).toEqual([]);
+});
+
+// a > b > c, and d > e, and f on its own.
+const deep = [
+  topic("a", null, null),
+  topic("b", "a", null),
+  topic("c", "b", "skipped"),
+  topic("d", null, null),
+  topic("e", "d", "completed"),
+  topic("f", null, "in_progress"),
+];
+const find = (id: string) => deep.find((item) => item.id === id)!;
+const places = (id: string) =>
+  destinationsFor(deep, find(id)).map((place) => [place.id, place.problem]);
+
+test("offers every place except the topic itself and what is inside it", () => {
+  expect(places("b")).toEqual([
+    [null, null],
+    ["a", "current"],
+    ["d", null],
+    // `b` brings `c` along, so this would make a fourth level.
+    ["e", "too-deep"],
+    ["f", null],
+  ]);
+  expect(places("a")).toEqual([
+    [null, "current"],
+    ["d", "too-deep"],
+    ["e", "too-deep"],
+    ["f", "too-deep"],
+  ]);
+  expect(places("f")).toContainEqual(["b", null]);
+  expect(places("f")).toContainEqual(["c", "too-deep"]);
+});
+
+test("only the first two levels can have subtopics", () => {
+  expect(["a", "b", "c"].map((id) => canHaveSubtopics(deep, id))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+});
+
+test("finds the topics whose status changes with a move", () => {
+  const effects = (id: string, parentId: string | null) => {
+    const { newParent, emptied } = effectsOfMove(deep, find(id), parentId);
+    return [newParent?.id, emptied?.id];
+  };
+  expect(effects("e", "f")).toEqual(["f", "d"]);
+  expect(effects("e", null)).toEqual([undefined, "d"]);
+  expect(effects("f", "e")).toEqual(["e", undefined]);
+  expect(effects("f", "a")).toEqual([undefined, undefined]);
 });

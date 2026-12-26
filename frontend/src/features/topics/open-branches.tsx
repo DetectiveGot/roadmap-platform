@@ -7,6 +7,8 @@ import { ancestorsOf, readyToStudy } from "@/lib/topic-tree";
 const OpenBranchesContext = createContext<{
   open: ReadonlySet<string>;
   toggle: (id: string) => void;
+  /** Opens this topic and every branch above it. */
+  show: (id: string) => void;
 } | null>(null);
 
 export function useOpenBranches() {
@@ -59,8 +61,13 @@ export function OpenBranchesProvider({
     });
   }
 
+  function show(id: string) {
+    const branches = [id, ...ancestorsOf(topics ?? [], id).map((t) => t.id)];
+    setOpen((current) => new Set([...current, ...branches]));
+  }
+
   return (
-    <OpenBranchesContext value={{ open, toggle }}>
+    <OpenBranchesContext value={{ open, toggle, show }}>
       {children}
     </OpenBranchesContext>
   );

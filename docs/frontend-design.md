@@ -249,6 +249,21 @@ Approved on 2026-12-26 with the step 7 designs in Figma.
 
 The screens for "didn't load" and "page unavailable" look empty. They stay simple for now, and will be redesigned together once the project has its new name and icon.
 
+### 9.8 Adding, editing, moving and deleting topics
+
+Approved on 2026-12-26 with the step 8 designs in Figma.
+
+- **The topic menu** opens from "⋯" on the topic's page. Step 8 builds only that page's title, description and menu. Step 9 adds the rest.
+- **After adding a topic**, the user stays on the same page. The branch holding the new topic opens, and a short message confirms it. This is the same for the first topic.
+- **After deleting the open topic**, the overview opens.
+- **Dragging** is for desktop only, and "Overview" becomes a "Top level" drop area meanwhile. The topic moves straight away, unless another topic's status would change. Then a dialog asks first. If the move fails, "Move to…" opens and explains why.
+- **A closed branch opens** when a dragged topic stays over it for one second.
+- **"Move to…" lists every place in the roadmap.** Places that are not allowed are greyed out with the reason. The list scrolls and has no search box for now.
+- **A topic with prerequisite links cannot move.** The dialog lists them so they can be removed there.
+- **If the roadmap changed in another tab**, the backend refuses the move, the list reloads, and the user chooses again.
+- **The dialog stays busy until the new topic list has arrived**, so the explorer is already correct when it closes.
+- **Dragging uses the browser's own feature**, not a package.
+
 ## 10. Known limits
 
 - **Addresses contain long IDs.** Readable ones would need backend changes.

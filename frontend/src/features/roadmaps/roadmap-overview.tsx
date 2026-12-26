@@ -18,7 +18,14 @@ import { RoadmapMenu } from "./roadmap-menu";
 import { RoadmapProgress } from "./roadmap-progress";
 
 /** Shown inside `ExplorerFrame`, which handles loading and errors. */
-export function RoadmapOverview({ roadmapId }: { roadmapId: string }) {
+export function RoadmapOverview({
+  roadmapId,
+  addTopicButton,
+}: {
+  roadmapId: string;
+  /** Topics are another feature, so the page puts this button in. */
+  addTopicButton: ReactNode;
+}) {
   const { data: roadmap } = useRoadmap(roadmapId);
   const { data: topics } = useTopics(roadmapId);
   if (!roadmap || !topics) return null;
@@ -31,7 +38,7 @@ export function RoadmapOverview({ roadmapId }: { roadmapId: string }) {
           <NextTopics roadmapId={roadmapId} topics={topics} />
         </>
       ) : (
-        <NoTopics />
+        <NoTopics addTopicButton={addTopicButton} />
       )}
     </div>
   );
@@ -300,12 +307,17 @@ function NothingLeft({ hasSkipped }: { hasSkipped: boolean }) {
   );
 }
 
-/** Step 8 adds the button that creates the first topic. */
-function NoTopics() {
+function NoTopics({ addTopicButton }: { addTopicButton: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg bg-raised px-5 py-14 text-center">
-      <h2 className="text-xl font-semibold">No topics yet</h2>
-      <p className="text-sub">Adding topics isn’t built yet.</p>
+    <div className="flex flex-col items-center gap-5 rounded-lg bg-raised px-5 py-8 text-center md:py-12">
+      <div className="flex max-w-100 flex-col gap-2">
+        <h2 className="text-xl font-semibold">Add your first topic</h2>
+        <p className="text-sub">
+          Start with one thing you want to learn. You can add subtopics and
+          prerequisites later.
+        </p>
+      </div>
+      {addTopicButton}
     </div>
   );
 }
