@@ -47,6 +47,8 @@
   --text-3xl--line-height: 2.25rem;
   --text-4xl: 2rem;
   --text-4xl--line-height: 2.5rem;
+  --text-5xl: 2.25rem;
+  --text-5xl--line-height: 2.75rem;
 
   --radius-*: initial;
   --radius-sm: 0.25rem;
@@ -72,6 +74,11 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-edge) transparent;
   }
 
   body {

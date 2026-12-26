@@ -4,23 +4,23 @@
 
 This document covers the choices that are expensive to change later: addresses, page layout, data and state. Smaller choices, such as exact component names, are made while building.
 
-| Already decided elsewhere | Where |
-| --- | --- |
-| What the product does | [functional-requirements.md](functional-requirements.md) |
-| How screens look | Figma, and [design-brief.md](ux-ui/design-brief.md) |
-| Backend endpoints and data | [openapi.yaml](api/openapi.yaml) |
-| How the graph is drawn | [software-architecture.md](software-architecture.md#dependency-graph-viewer) |
-| Code rules | [frontend/AGENTS.md](../frontend/AGENTS.md) |
+| Already decided elsewhere  | Where                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| What the product does      | [functional-requirements.md](functional-requirements.md)                     |
+| How screens look           | Figma, and [design-brief.md](ux-ui/design-brief.md)                          |
+| Backend endpoints and data | [openapi.yaml](api/openapi.yaml)                                             |
+| How the graph is drawn     | [software-architecture.md](software-architecture.md#dependency-graph-viewer) |
+| Code rules                 | [frontend/AGENTS.md](../frontend/AGENTS.md)                                  |
 
 ## 1. Routes
 
-| Address | Screen |
-| --- | --- |
-| `/` | My roadmaps |
-| `/roadmaps/[roadmapId]` | Roadmap overview |
-| `/roadmaps/[roadmapId]/topics/[topicId]` | Topic workspace |
-| `/roadmaps/[roadmapId]/graph` | Dependency graph, top level |
-| `/roadmaps/[roadmapId]/graph?group=[topicId]` | Graph of the subtopics inside that topic |
+| Address                                       | Screen                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/`                                           | My roadmaps                                                                                  |
+| `/roadmaps/[roadmapId]`                       | Roadmap overview                                                                             |
+| `/roadmaps/[roadmapId]/topics/[topicId]`      | Topic workspace                                                                              |
+| `/roadmaps/[roadmapId]/graph`                 | Dependency graph, top level                                                                  |
+| `/roadmaps/[roadmapId]/graph?group=[topicId]` | Graph of the subtopics inside that topic                                                     |
 | `/roadmaps/[roadmapId]/graph?topic=[topicId]` | Graph at the level that topic belongs to, with the topic selected and its details panel open |
 
 - **`group` and `topic` are never needed together.** Topics can be selected at every level. The address then changes from `group` to `topic`, and the level stays the same, because it is always the selected topic's parent. Closing the details panel changes it back. Storing both could produce an address that contradicts itself.
@@ -63,27 +63,27 @@ In Figma, the desktop graph fills the window and has no normal top bar. On phone
 
 ## 3. Where code lives
 
-| Folder | Contains |
-| --- | --- |
-| `app/` | Matches an address to a screen, and combines features. No logic. |
-| `features/auth` | Sign-in and account menu (built) |
-| `features/roadmaps` | Roadmap list, overview, roadmap dialogs |
-| `features/topics` | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
-| `features/graph` | Graph canvas, group path, details panel |
-| `components/` | Shared pieces that know nothing about roadmaps |
-| `lib/api/` | Backend connection, and one file per kind of data with its reads and changes |
+| Folder              | Contains                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `app/`              | Matches an address to a screen, and combines features. No logic.                       |
+| `features/auth`     | Sign-in and account menu (built)                                                       |
+| `features/roadmaps` | Roadmap list, overview, roadmap dialogs                                                |
+| `features/topics`   | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
+| `features/graph`    | Graph canvas, group path, details panel                                                |
+| `components/`       | Shared pieces that know nothing about roadmaps                                         |
+| `lib/api/`          | Backend connection, and one file per kind of data with its reads and changes           |
 
 Topics are needed by all three features. Their reads and changes live in `lib/api`, so no feature has to import another. The graph's details panel also needs the status menu from `features/topics`. The page passes it in.
 
 ### Main pieces of each screen
 
-| Screen | Pieces | Shared pieces it needs first |
-| --- | --- | --- |
-| My roadmaps | Latest roadmap, roadmap rows, create / edit / delete dialogs | Dialog, text field, progress bar, menu (built), error message (built) |
-| Explorer | Topic tree, add button, topic menu, drag to move, phone sheet | Status icon, sheet |
-| Overview | Progress strip, status counts, Ready to study, Blocked for now | Status icon |
-| Topic | Heading, status menu, blocked explanation, notes, prerequisites, needed for, resources. On phones, notes, prerequisites and resources are tabs. | Tabs |
-| Graph | Canvas, topic node, group path, zoom controls, details panel | Status icon |
+| Screen      | Pieces                                                                                                                                          | Shared pieces it needs first                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| My roadmaps | Latest roadmap, roadmap rows, create / edit / delete dialogs                                                                                    | Dialog, text field, progress bar, menu (built), error message (built) |
+| Explorer    | Topic tree, add button, topic menu, drag to move, phone sheet                                                                                   | Status icon, sheet                                                    |
+| Overview    | Progress strip, status counts, Ready to study, Blocked for now                                                                                  | Status icon                                                           |
+| Topic       | Heading, status menu, blocked explanation, notes, prerequisites, needed for, resources. On phones, notes, prerequisites and resources are tabs. | Tabs                                                                  |
+| Graph       | Canvas, topic node, group path, zoom controls, details panel                                                                                    | Status icon                                                           |
 
 ## 4. Loading data
 
@@ -91,15 +91,15 @@ Private data loads in the browser, not on the Next.js server, because the server
 
 ### What each screen reads
 
-| Data | Endpoint | Used by |
-| --- | --- | --- |
-| Roadmap list | `GET /roadmaps` | My roadmaps |
-| One roadmap | `GET /roadmaps/{id}` | Every roadmap screen |
-| **All topics of a roadmap** | `GET /roadmaps/{id}/topics` | Explorer, overview, topic, graph |
+| Data                          | Endpoint                          | Used by                                  |
+| ----------------------------- | --------------------------------- | ---------------------------------------- |
+| Roadmap list                  | `GET /roadmaps`                   | My roadmaps                              |
+| One roadmap                   | `GET /roadmaps/{id}`              | Every roadmap screen                     |
+| **All topics of a roadmap**   | `GET /roadmaps/{id}/topics`       | Explorer, overview, topic, graph         |
 | All dependencies of a roadmap | `GET /roadmaps/{id}/dependencies` | Topic (prerequisites, needed for), graph |
-| Why a topic is blocked | `GET /topics/{id}/availability` | Overview, topic, graph details |
-| Note | `GET /topics/{id}/note` | Topic |
-| Resources | `GET /topics/{id}/resources` | Topic |
+| Why a topic is blocked        | `GET /topics/{id}/availability`   | Overview, topic, graph details           |
+| Note                          | `GET /topics/{id}/note`           | Topic                                    |
+| Resources                     | `GET /topics/{id}/resources`      | Topic                                    |
 
 **The topic list is the centre of the app.** It arrives once with every topic's title, parent, status, progress and availability. The explorer, topic page and graph all read the same copy, so they cannot disagree, and moving between topics does not wait for the topic itself.
 
@@ -115,14 +115,14 @@ These endpoints are not needed, because the list already answers them: `GET /top
 
 After a successful change, the affected data is loaded again. The frontend does not guess the result, because one change can affect many topics. Completing a topic can change its parent's progress and unblock others.
 
-| Change | Load again |
-| --- | --- |
-| Create, edit or delete a roadmap | Roadmap list, and that roadmap |
-| Create, edit, move or delete a topic | Everything in that roadmap, and the roadmap list |
-| Change a learning status | Everything in that roadmap, and the roadmap list |
-| Add or remove a prerequisite | Everything in that roadmap, and the roadmap list |
-| Add, edit or delete a resource | That topic's resources, and the roadmap list |
-| Save or delete a note | The roadmap list only. The editor keeps its own text. |
+| Change                               | Load again                                            |
+| ------------------------------------ | ----------------------------------------------------- |
+| Create, edit or delete a roadmap     | Roadmap list, and that roadmap                        |
+| Create, edit, move or delete a topic | Everything in that roadmap, and the roadmap list      |
+| Change a learning status             | Everything in that roadmap, and the roadmap list      |
+| Add or remove a prerequisite         | Everything in that roadmap, and the roadmap list      |
+| Add, edit or delete a resource       | That topic's resources, and the roadmap list          |
+| Save or delete a note                | The roadmap list only. The editor keeps its own text. |
 
 "Everything in that roadmap" means the roadmap, topics, dependencies and blocked explanations. Notes and resources are separate, so a status change never reloads a note while someone is writing. The roadmap list is always included because every change moves a roadmap to the top. Only data on screen loads at once. The rest loads when it is next needed.
 
@@ -136,15 +136,15 @@ After a successful change, the affected data is loaded again. The frontend does 
 
 ## 6. Where state lives
 
-| State | Lives in | Why |
-| --- | --- | --- |
-| Roadmap, topic, view, graph level | Address | Refresh, Back and links work |
-| Data from the backend | Shared data cache | One copy for every screen |
-| Theme, explorer hidden or shown | Browser storage (`localStorage`) | Remembered on the device (FR-18, FR-23) |
-| Open branches in the explorer | `[roadmapId]` layout | Kept while using the roadmap |
-| Open dialog, form text, Write or Preview, phone tab | The component itself | Nothing else needs it |
-| Zoom and pan | The graph itself | FR-24 says not to save it |
-| Note text that is not saved yet | The editor, with a copy in `sessionStorage` | See section 7 |
+| State                                               | Lives in                                    | Why                                      |
+| --------------------------------------------------- | ------------------------------------------- | ---------------------------------------- |
+| Roadmap, topic, view, graph level                   | Address                                     | Refresh, Back and links work             |
+| Data from the backend                               | Shared data cache                           | One copy for every screen                |
+| Theme, explorer hidden or shown                     | Browser storage (`localStorage`)            | Rememb ered on the device (FR-18, FR-23) |
+| Open branches in the explorer                       | `[roadmapId]` layout                        | Kept while using the roadmap             |
+| Open dialog, form text, Write or Preview, phone tab | The component itself                        | Nothing else needs it                    |
+| Zoom and pan                                        | The graph itself                            | FR-24 says not to save it                |
+| Note text that is not saved yet                     | The editor, with a copy in `sessionStorage` | See section 7                            |
 
 No separate state library is needed.
 
@@ -164,17 +164,17 @@ Notes save by themselves, so they need the most care.
 
 Each step ends with something that works and can be tried.
 
-| Step | Adds | Requirements |
-| --- | --- | --- |
-| 1–3 | Setup, backend connection, sign-in and account menu (built) | FR-01, 02, 03, 23 |
-| 4 | Data loading, My roadmaps list | FR-05 |
-| 5 | Create, edit and delete roadmaps | FR-04, 06 |
-| 6 | Graph speed test with 500 topics and 1,000 dependencies (done, see 9.5) | NFR-TEST-05 |
-| 7 | Roadmap layout, explorer, overview | FR-13, 15, 16, 18 |
-| 8 | Create, edit, move and delete topics | FR-07, 08, 09, 22 |
-| 9 | Topic workspace: status, prerequisites, resources | FR-10, 11, 12, 13, 14, 17, 19, 21 |
-| 10 | Notes | FR-20 |
-| 11 | Graph | FR-24 |
+| Step | Adds                                                                    | Requirements                      |
+| ---- | ----------------------------------------------------------------------- | --------------------------------- |
+| 1–3  | Setup, backend connection, sign-in and account menu (built)             | FR-01, 02, 03, 23                 |
+| 4    | Data loading, My roadmaps list                                          | FR-05                             |
+| 5    | Create, edit and delete roadmaps                                        | FR-04, 06                         |
+| 6    | Graph speed test with 500 topics and 1,000 dependencies (done, see 9.5) | NFR-TEST-05                       |
+| 7    | Roadmap layout, explorer, overview                                      | FR-13, 15, 16, 18                 |
+| 8    | Create, edit, move and delete topics                                    | FR-07, 08, 09, 22                 |
+| 9    | Topic workspace: status, prerequisites, resources                       | FR-10, 11, 12, 13, 14, 17, 19, 21 |
+| 10   | Notes                                                                   | FR-20                             |
+| 11   | Graph                                                                   | FR-24                             |
 
 The graph speed test came early because a bad result could have changed the choice of layout engine.
 
@@ -182,13 +182,13 @@ The graph speed test came early because a bad result could have changed the choi
 
 ### 9.1 How to load and refresh data
 
-| | TanStack Query | SWR | Write our own |
-| --- | --- | --- | --- |
-| One shared copy of each piece of data | Yes | Yes | We build it |
-| Reload a whole group, such as "everything in this roadmap" | Built in | Possible, with a filter we write | We build it |
-| Ignore answers that arrive too late | Yes | Yes | We build it, and it is easy to get wrong |
-| Handling for changes (saving, failed) | More complete | Basic | We build it |
-| Size and things to learn | Most | Less | No package, but the most code to maintain |
+|                                                            | TanStack Query | SWR                              | Write our own                             |
+| ---------------------------------------------------------- | -------------- | -------------------------------- | ----------------------------------------- |
+| One shared copy of each piece of data                      | Yes            | Yes                              | We build it                               |
+| Reload a whole group, such as "everything in this roadmap" | Built in       | Possible, with a filter we write | We build it                               |
+| Ignore answers that arrive too late                        | Yes            | Yes                              | We build it, and it is easy to get wrong  |
+| Handling for changes (saving, failed)                      | More complete  | Basic                            | We build it                               |
+| Size and things to learn                                   | Most           | Less                             | No package, but the most code to maintain |
 
 **Chosen: TanStack Query.** Section 5 depends on reloading groups of data, which it does directly. It is MIT licensed, has no install scripts and supports our React version.
 
@@ -221,12 +221,12 @@ Steps 8 and 9 follow the same rules for topics and resources.
 
 **Chosen on 2026-12-25:** Dagre 3.1.5. The other choice was ELK.js 0.12.2. Both met the targets, and Dagre's download is about 18 KB compressed instead of 475 KB.
 
-| Median time to arrange one group | Target | Dagre | ELK.js |
-| --- | --- | --- | --- |
-| 100 topics, 200 dependencies | 0.3 s | 0.06 s | 0.14 s |
-| 500 topics, 1,000 dependencies | 2 s | 0.83 s | 0.47 s |
-| 100 topics, browser slowed 4 times | none | 0.27 s | 0.86 s |
-| 500 topics, browser slowed 4 times | none | 4.5 s | 3.0 s |
+| Median time to arrange one group   | Target | Dagre  | ELK.js |
+| ---------------------------------- | ------ | ------ | ------ |
+| 100 topics, 200 dependencies       | 0.3 s  | 0.06 s | 0.14 s |
+| 500 topics, 1,000 dependencies     | 2 s    | 0.83 s | 0.47 s |
+| 100 topics, browser slowed 4 times | none   | 0.27 s | 0.86 s |
+| 500 topics, browser slowed 4 times | none   | 4.5 s  | 3.0 s  |
 
 Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on a real phone. Step 11 still has to test the finished graph.
 
@@ -234,8 +234,23 @@ Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on 
 - **Topics without dependencies go in rows below the others.** Dagre alone stacks them in one tall column.
 - **A large group must not open fully zoomed out**, because its text is too small to read. How far out it opens still has to be designed before step 11.
 
+### 9.6 Roadmap page
+
+Approved on 2026-12-26 with the step 7 designs in Figma.
+
+- **Progress bar:** one block per topic, grouped by top-level topic. Above 40 topics the blocks would be too thin to see, so they are grouped by status instead.
+- **Ready to study** shows three topics, and **Blocked for now** shows five. "Show more" adds ten each time.
+- **Blocked for now** lists only the highest blocked topic of a branch, not everything inside it. Finished and skipped topics are left out.
+- **What a blocked topic needs:** the first two names, then "and 2 more". If the reason fails to load, the row says "Open to see what it needs".
+- **Open branches:** a roadmap opens with the branch of the next topic to study. Opening a topic directly opens its own branch.
+- **If reloading fails**, the old roadmap stays with "This roadmap may be out of date" above it. If the backend says the roadmap is gone, "Page unavailable" replaces it.
+
+### 9.7 Postponed: error screens
+
+The screens for "didn't load" and "page unavailable" look empty. They stay simple for now, and will be redesigned together once the project has its new name and icon.
+
 ## 10. Known limits
 
 - **Addresses contain long IDs.** Readable ones would need backend changes.
-- **The whole roadmap's topics reload after each change.** This is simple and always correct. It should be measured with 500 topics in step 7.
+- **The whole roadmap's topics reload after each change.** This is simple and always correct. Measured in step 7 with 500 topics and about 1,000 dependencies, on the development laptop with a local backend: the list is 167 KB and takes 15 to 30 ms to load, and opening or closing a branch takes 9 to 20 ms with every row showing. A slow connection or phone was not measured.
 - **Next.js cannot block every way of leaving a page.** Links and closing the tab can be caught, but the Back button needs testing in step 10. The `sessionStorage` copy limits the damage.

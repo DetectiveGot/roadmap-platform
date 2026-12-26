@@ -39,6 +39,15 @@ export function isUnconfirmed(error: unknown) {
   );
 }
 
+/** For a read by ID: it was deleted, belongs to someone else, or never existed. */
+export function isMissing(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    // The backend answers INVALID_REQUEST when the ID is not a real ID.
+    (error.code === "NOT_FOUND" || error.code === "INVALID_REQUEST")
+  );
+}
+
 const MESSAGES = new Map([
   [NETWORK_ERROR, "We couldn't reach the server. Check your connection."],
   ["UNAUTHORIZED", "Your session has ended. Sign in again to continue."],

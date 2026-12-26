@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Roadmap } from "@/lib/api/roadmaps";
 import { RoadmapList } from "./roadmap-list";
@@ -48,7 +49,9 @@ beforeEach(async () => {
   });
   render(
     <DataProvider>
-      <RoadmapList />
+      <ConfirmationProvider>
+        <RoadmapList />
+      </ConfirmationProvider>
     </DataProvider>,
   );
   await screen.findByText("Field botany");
@@ -181,12 +184,38 @@ test("edits a roadmap, and saves again after a lost connection", async () => {
   press("Save again");
   await dialogClosed();
   await screen.findByText("Trees");
-  // The connection was lost, so what is stored is unknown: send both.
+  // The description was never edited here, so it is never sent.
   expect(changes[1]).toEqual({
     method: "PATCH",
     path: "/roadmaps/botany",
-    body: { title: "Trees", description: "Plants" },
+    body: { title: "Trees" },
   });
+});
+
+test("sends a title changed back after a try that may have been saved", async () => {
+  await choose("Edit roadmap");
+  type(/^Title/, "Trees");
+  answerChange = loseConnection;
+  press("Save changes");
+  await screen.findByText("We couldn’t confirm your changes were saved");
+  type(/^Title/, botany.title);
+  answerChange = () => Response.json(botany);
+  press("Save again");
+  await dialogClosed();
+  expect(changes[1].body).toEqual({ title: botany.title });
+});
+
+test("does not undo a description that reloads while the form is open", async () => {
+  await choose("Edit roadmap");
+  type(/^Title/, "Trees");
+  saved = [{ ...botany, title: "Reloaded", description: "From another tab" }];
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await screen.findByText("Reloaded");
+  answerChange = () => Response.json({ ...saved[0], title: "Trees" });
+  press("Save changes");
+  await dialogClosed();
+  expect(changes.map((change) => change.body)).toEqual([{ title: "Trees" }]);
 });
 
 test("sends only the field that changed, then loads the list again", async () => {
@@ -209,7 +238,9 @@ test("moves an edited roadmap to the top, even if reloading fails", async () => 
   saved = [{ ...botany, id: "newer", title: "Newer" }, botany];
   render(
     <DataProvider>
-      <RoadmapList />
+      <ConfirmationProvider>
+        <RoadmapList />
+      </ConfirmationProvider>
     </DataProvider>,
   );
   await screen.findByText("Newer");

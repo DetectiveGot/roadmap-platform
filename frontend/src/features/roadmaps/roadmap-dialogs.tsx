@@ -75,14 +75,17 @@ export function EditRoadmapDialog({
   onClose: () => void;
 }) {
   const edit = useEditRoadmap(roadmap.id);
+  // `roadmap` can reload while the form is open. Comparing with that would make
+  // an edit from another tab look like a change made here.
+  const [opened] = useState({
+    title: roadmap.title,
+    description: roadmap.description ?? "",
+  });
   const unconfirmed = isUnconfirmed(edit.error);
   return (
     <RoadmapForm
       heading="Edit roadmap"
-      initial={{
-        title: roadmap.title,
-        description: roadmap.description ?? "",
-      }}
+      initial={opened}
       problem={
         edit.error && {
           title: unconfirmed
@@ -98,13 +101,14 @@ export function EditRoadmapDialog({
       busy={edit.isPending}
       onSubmit={(text) => {
         const { title, description } = toBody(text);
-        // After a failed try we cannot tell what is stored, so send both.
-        const sendBoth = edit.isError;
+        const before = toBody(opened);
+        // A failed try may still have been saved, so send its fields again even
+        // if the user changed them back.
+        const tried = edit.variables ?? {};
         const changes = {
-          ...((sendBoth || title !== roadmap.title) && { title }),
-          ...((sendBoth || description !== (roadmap.description || null)) && {
-            description,
-          }),
+          ...((title !== before.title || "title" in tried) && { title }),
+          ...((description !== before.description ||
+            "description" in tried) && { description }),
         };
         if (Object.keys(changes).length === 0) return onClose();
         edit.mutate(changes, { onSuccess: onClose });
@@ -125,11 +129,13 @@ export function DeleteRoadmapDialog({
 }) {
   const remove = useDeleteRoadmap(roadmap.id);
   const unconfirmed = isUnconfirmed(remove.error);
+  // Stays busy after deleting, until another page replaces this one.
+  const busy = remove.isPending || remove.isSuccess;
   return (
     <Dialog
       title={`Delete ${roadmap.title}?`}
       describedBy="delete-roadmap-warning"
-      busy={remove.isPending}
+      busy={busy}
       onClose={onClose}
     >
       <div className="flex flex-col gap-5">
@@ -155,17 +161,17 @@ export function DeleteRoadmapDialog({
       <DialogActions>
         <Button
           variant="secondary"
-          disabled={remove.isPending}
+          disabled={busy}
           onClick={onClose}
         >
           Cancel
         </Button>
         <Button
           variant="danger"
-          disabled={remove.isPending}
+          disabled={busy}
           onClick={() => remove.mutate(undefined, { onSuccess: onDeleted })}
         >
-          {remove.isPending
+          {busy
             ? "Deleting…"
             : remove.error
               ? "Try again"
