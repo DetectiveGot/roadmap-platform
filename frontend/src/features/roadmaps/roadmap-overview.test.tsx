@@ -70,7 +70,7 @@ async function open() {
   render(
     <DataProvider>
       <ConfirmationProvider>
-        <RoadmapOverview roadmapId="r" />
+        <RoadmapOverview roadmapId="r" addTopicButton={null} />
       </ConfirmationProvider>
     </DataProvider>,
   );

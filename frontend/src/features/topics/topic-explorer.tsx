@@ -1,11 +1,14 @@
 import { ChevronDown, ChevronRight, Lock } from "lucide-react";
 import Link from "next/link";
+import type { DragEvent } from "react";
 import { STATUS_LABELS, StatusIcon } from "@/components/status-icon";
 import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { groupByParent, isLeaf } from "@/lib/topic-tree";
 import { useOpenBranches } from "./open-branches";
+import { useTopicActions } from "./topic-actions";
+import { useTopicDrag } from "./topic-drag";
 
 // Hiding the overflow clips the screen reader text after a long title, which
 // would otherwise make the explorer scroll sideways.
@@ -16,20 +19,28 @@ const rowLinkStyles =
   "min-w-0 flex-1 truncate outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-link";
 /** One for each of the three levels a roadmap can have. */
 const INDENTS = ["pl-2", "pl-8", "pl-14"];
+const dropTargetStyles = "outline-2 -outline-offset-2 outline-link";
 
-/** The overview and every topic as a tree of links. */
+/**
+ * The overview and every topic as a tree of links. With `canDrag`, topics can be
+ * dragged onto another one to move them.
+ */
 export function TopicExplorer({
   roadmapId,
   topics,
   selectedId,
+  canDrag = false,
   onNavigate,
 }: {
   roadmapId: string;
   topics: Topic[];
   selectedId: string | undefined;
+  canDrag?: boolean;
   onNavigate?: () => void;
 }) {
   const groups = groupByParent(topics);
+  const { movingId } = useTopicActions();
+  const drag = useTopicDrag(topics);
 
   function renderBranch(parentId: string | null, level: number) {
     return (groups.get(parentId) ?? []).map((topic) => (
@@ -39,6 +50,9 @@ export function TopicExplorer({
         href={`/roadmaps/${roadmapId}/topics/${topic.id}`}
         level={level}
         selected={topic.id === selectedId}
+        faded={topic.id === drag.draggedId || topic.id === movingId}
+        isDropTarget={topic.id === drag.targetId}
+        onDragStart={canDrag ? drag.onDragStart : undefined}
         onNavigate={onNavigate}
       >
         {groups.has(topic.id) && (
@@ -52,17 +66,26 @@ export function TopicExplorer({
 
   return (
     <nav aria-label="Topics" className="flex flex-col gap-0.5">
-      <div className={cn(rowStyles, "pl-2", !selectedId && "bg-raised")}>
+      <div
+        data-drop-target=""
+        className={cn(
+          rowStyles,
+          "pl-2",
+          !selectedId && !drag.isDragging && "bg-raised",
+          drag.targetId === null && dropTargetStyles,
+        )}
+      >
         <Link
           href={`/roadmaps/${roadmapId}`}
           aria-current={selectedId ? undefined : "page"}
+          draggable={false}
           onClick={onNavigate}
           className={cn(
             rowLinkStyles,
-            selectedId ? "text-sub" : "font-semibold",
+            selectedId && !drag.isDragging ? "text-sub" : "font-semibold",
           )}
         >
-          Overview
+          {drag.isDragging ? "Top level" : "Overview"}
         </Link>
       </div>
       {topics.length > 0 ? (
@@ -70,6 +93,7 @@ export function TopicExplorer({
       ) : (
         <p className="px-2 py-2 text-sm text-muted">No topics yet</p>
       )}
+      {drag.label}
     </nav>
   );
 }
@@ -79,6 +103,9 @@ function TopicRow({
   href,
   level,
   selected,
+  faded,
+  isDropTarget,
+  onDragStart,
   onNavigate,
   children,
 }: {
@@ -86,6 +113,10 @@ function TopicRow({
   href: string;
   level: number;
   selected: boolean;
+  /** While it is dragged or moving. */
+  faded: boolean;
+  isDropTarget: boolean;
+  onDragStart?: (event: DragEvent, id: string) => void;
   onNavigate?: () => void;
   /** The subtopics, shown while the branch is open. */
   children: React.ReactNode;
@@ -96,7 +127,14 @@ function TopicRow({
   return (
     <li className="flex flex-col gap-0.5">
       <div
-        className={cn(rowStyles, INDENTS[level], selected && "bg-raised")}
+        data-drop-target={topic.id}
+        className={cn(
+          rowStyles,
+          INDENTS[level],
+          selected && "bg-raised",
+          faded && "opacity-40",
+          isDropTarget && dropTargetStyles,
+        )}
       >
         {isLeaf(topic) ? (
           <StatusIcon status={topic.status} />
@@ -116,6 +154,8 @@ function TopicRow({
           href={href}
           title={topic.title}
           aria-current={selected ? "page" : undefined}
+          draggable={onDragStart !== undefined}
+          onDragStart={(event) => onDragStart?.(event, topic.id)}
           onClick={onNavigate}
           className={cn(
             rowLinkStyles,

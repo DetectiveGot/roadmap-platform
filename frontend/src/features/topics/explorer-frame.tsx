@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, buttonStyles } from "@/components/button";
@@ -11,6 +11,7 @@ import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { setExplorerHidden, useExplorerHidden } from "./explorer-visibility";
+import { TopicActionsProvider, useTopicActions } from "./topic-actions";
 import { LoadingTopics, TopicExplorer } from "./topic-explorer";
 
 /**
@@ -79,115 +80,171 @@ export function ExplorerFrame({
     );
   }
 
-  const showTopics = (onNavigate?: () => void) =>
+  // On a phone the topics are in the sheet, which covers the page.
+  const inSheet = {
+    canDrag: false,
+    onNavigate: () => setSheetOpen(false),
+  };
+  const inExplorer = { canDrag: true };
+  const showTopics = (options: typeof inSheet | typeof inExplorer) =>
     loaded ? (
       <TopicExplorer
         roadmapId={roadmapId}
         topics={topics.data}
         selectedId={selectedId}
-        onNavigate={onNavigate}
+        {...options}
       />
     ) : (
       <LoadingTopics />
     );
 
-  return (
-    <div className="flex min-h-dvh flex-col md:h-dvh">
-      {topBar}
-      <div className="flex h-15 shrink-0 items-center justify-between gap-4 px-3.5 pb-2 md:h-12 md:pr-4 md:pl-6">
-        <Sheet
-          title="Topics"
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
-          trigger={
-            <Button
-              variant="secondary"
-              className="h-11 border border-outline bg-panel md:hidden"
-            >
-              <PanelLeft aria-hidden className="size-4" />
-              Topics
-            </Button>
-          }
-        >
-          {showTopics(() => setSheetOpen(false))}
-        </Sheet>
-        <div className="flex min-w-0 items-center gap-3 max-md:hidden">
-          <button
-            ref={toggleButton}
-            type="button"
-            aria-expanded={!hidden}
-            aria-keyshortcuts="Control+B Meta+B"
-            title={`${hidden ? "Show" : "Hide"} topics (Ctrl/⌘ + B)`}
-            onClick={toggleExplorer}
-            className={cn(
-              "flex shrink-0 cursor-pointer items-center gap-2 rounded-md text-sm font-semibold",
-              hidden
-                ? "-ml-2 h-9 border border-outline bg-panel px-3.5"
-                : "-m-2 p-2",
-            )}
-          >
-            <PanelLeft aria-hidden className="size-4.5" />
-            <span className={cn(!hidden && "sr-only")}>
-              {hidden ? "Show topics" : "Hide topics"}
-            </span>
-          </button>
-          {loaded ? (
-            <p className="truncate font-semibold">{roadmap.data.title}</p>
-          ) : (
-            <div className="h-4 w-33 rounded-md bg-raised" />
-          )}
-        </div>
-        <ViewSwitch roadmapId={roadmapId} selectedId={selectedId} />
-      </div>
+  function showExplorer() {
+    if (isPhone()) setSheetOpen(true);
+    else setExplorerHidden(false);
+  }
 
-      {/* Always present, because screen readers only announce changes inside it. */}
-      <div role="status" className="contents">
-        {loaded && error && (
-          <div className="px-3.5 pb-3 md:px-4">
-            <Notice
-              role="none"
-              title="This roadmap may be out of date"
-              description={
-                isUnconfirmed(error)
-                  ? "Check your connection, then try again."
-                  : errorMessage(error)
-              }
-              className="items-center border border-outline bg-panel"
-            >
+  return (
+    <TopicActionsProvider
+      roadmapId={roadmapId}
+      selectedId={selectedId}
+      onCheckTopics={showExplorer}
+    >
+      <div className="flex min-h-dvh flex-col md:h-dvh">
+        {topBar}
+        <div className="flex h-15 shrink-0 items-center justify-between gap-4 px-3.5 pb-2 md:h-12 md:pr-4 md:pl-6">
+          <Sheet
+            title="Topics"
+            open={sheetOpen}
+            onOpenChange={setSheetOpen}
+            action={
+              loaded && (
+                <AddTopicButton
+                  className="text-link"
+                  onOpen={() => setSheetOpen(false)}
+                />
+              )
+            }
+            trigger={
               <Button
                 variant="secondary"
-                className="h-11 md:h-10"
-                disabled={failed.some(({ isFetching }) => isFetching)}
-                onClick={retry}
+                className="h-11 border border-outline bg-panel md:hidden"
               >
-                Try again
+                <PanelLeft aria-hidden className="size-4" />
+                Topics
               </Button>
-            </Notice>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-1 md:min-h-0 md:gap-3 md:px-4 md:pb-4">
-        {!hidden && (
-          <aside
-            ref={explorer}
-            className="flex w-76 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl border border-outline bg-panel px-3 py-4 max-md:hidden"
+            }
           >
-            <p className="flex h-9 shrink-0 items-center px-2 text-sm font-medium text-muted">
-              Topics
-            </p>
-            {showTopics()}
-          </aside>
-        )}
-        {/* The key starts each page at the top. */}
-        <main
-          key={selectedId ?? "overview"}
-          className="min-w-0 flex-1 rounded-t-xl border-t border-outline bg-panel md:overflow-y-auto md:rounded-xl md:border"
-        >
-          {loaded ? children : <LoadingPage />}
-        </main>
+            {showTopics(inSheet)}
+          </Sheet>
+          <div className="flex min-w-0 items-center gap-3 max-md:hidden">
+            <button
+              ref={toggleButton}
+              type="button"
+              aria-expanded={!hidden}
+              aria-keyshortcuts="Control+B Meta+B"
+              title={`${hidden ? "Show" : "Hide"} topics (Ctrl/⌘ + B)`}
+              onClick={toggleExplorer}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-md text-sm font-semibold",
+                hidden
+                  ? "-ml-2 h-9 border border-outline bg-panel px-3.5"
+                  : "-m-2 p-2",
+              )}
+            >
+              <PanelLeft aria-hidden className="size-4.5" />
+              <span className={cn(!hidden && "sr-only")}>
+                {hidden ? "Show topics" : "Hide topics"}
+              </span>
+            </button>
+            {loaded ? (
+              <p className="truncate font-semibold">{roadmap.data.title}</p>
+            ) : (
+              <div className="h-4 w-33 rounded-md bg-raised" />
+            )}
+          </div>
+          <ViewSwitch roadmapId={roadmapId} selectedId={selectedId} />
+        </div>
+
+        {/* Always present, because screen readers only announce changes inside it. */}
+        <div role="status" className="contents">
+          {loaded && error && (
+            <div className="px-3.5 pb-3 md:px-4">
+              <Notice
+                role="none"
+                title="This roadmap may be out of date"
+                description={
+                  isUnconfirmed(error)
+                    ? "Check your connection, then try again."
+                    : errorMessage(error)
+                }
+                className="items-center border border-outline bg-panel"
+              >
+                <Button
+                  variant="secondary"
+                  className="h-11 md:h-10"
+                  disabled={failed.some(({ isFetching }) => isFetching)}
+                  onClick={retry}
+                >
+                  Try again
+                </Button>
+              </Notice>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-1 md:min-h-0 md:gap-3 md:px-4 md:pb-4">
+          {!hidden && (
+            <aside
+              ref={explorer}
+              className="flex w-76 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl border border-outline bg-panel px-3 py-4 max-md:hidden"
+            >
+              <div className="flex h-9 shrink-0 items-center justify-between px-2 text-sm font-medium">
+                <p className="text-muted">Topics</p>
+                {loaded && <AddTopicButton icon />}
+              </div>
+              {showTopics(inExplorer)}
+            </aside>
+          )}
+          {/* The key starts each page at the top. */}
+          <main
+            key={selectedId ?? "overview"}
+            className="min-w-0 flex-1 rounded-t-xl border-t border-outline bg-panel md:overflow-y-auto md:rounded-xl md:border"
+          >
+            {loaded ? children : <LoadingPage />}
+          </main>
+        </div>
       </div>
-    </div>
+    </TopicActionsProvider>
+  );
+}
+
+function AddTopicButton({
+  icon = false,
+  className,
+  onOpen,
+}: {
+  icon?: boolean;
+  className?: string;
+  /** Runs first, to get anything out of the way of the dialog. */
+  onOpen?: () => void;
+}) {
+  const { add } = useTopicActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen?.();
+        add(null);
+      }}
+      // The negative margin keeps the tap area from taking up space.
+      className={cn(
+        "-m-2 flex h-11 cursor-pointer items-center gap-1.5 rounded-md p-2 text-sm font-medium md:h-9",
+        className,
+      )}
+    >
+      {icon && <Plus aria-hidden className="size-3.5" />}
+      Add topic
+    </button>
   );
 }
 
@@ -248,6 +305,8 @@ function LoadingPage() {
   );
 }
 
+const isPhone = () => window.matchMedia("(width < 48rem)").matches;
+
 /** Ctrl + B, or ⌘ + B on a Mac. Ignored while typing and on phones. */
 function useExplorerShortcut(onPress: () => void) {
   const latest = useRef(onPress);
@@ -257,7 +316,7 @@ function useExplorerShortcut(onPress: () => void) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!isShortcut(event) || isBusyElsewhere(event.target)) return;
-      if (window.matchMedia("(width < 48rem)").matches) return;
+      if (isPhone()) return;
       event.preventDefault();
       latest.current();
     }

@@ -15,10 +15,13 @@ export const MenuChoices = DropdownMenu.RadioGroup;
 
 export function MenuContent({
   className,
+  align = "end",
   onClosed,
   children,
 }: {
   className?: string;
+  /** Which edge of the button the menu lines up with. */
+  align?: "start" | "end";
   /** Open a dialog here, so that closing it returns focus to the menu button. */
   onClosed?: () => void;
   children: ReactNode;
@@ -31,7 +34,7 @@ export function MenuContent({
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           data-menu
-          align="end"
+          align={align}
           sideOffset={8}
           collisionPadding={8}
           onCloseAutoFocus={onClosed}
