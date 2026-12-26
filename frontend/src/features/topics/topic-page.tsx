@@ -6,9 +6,9 @@ import { ErrorMessage } from "@/components/message";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
 import { useTopicActions } from "./topic-actions";
-import { TopicMenu } from "./topic-menu";
+import { TopicStatus } from "./topic-status";
 
-/** Shown inside `ExplorerFrame`. Step 9 adds the status, notes and the rest. */
+/** Shown inside `ExplorerFrame`. The rest of step 9 is still to come. */
 export function TopicPage({
   roadmapId,
   topicId,
@@ -53,11 +53,10 @@ export function TopicPage({
           <p className="whitespace-pre-line text-sub">{topic.description}</p>
         )}
       </div>
-      <div>
-        <TopicMenu topic={topic} topics={topics} />
-      </div>
+      {/* The key drops an old error when another topic opens. */}
+      <TopicStatus key={topic.id} topic={topic} topics={topics} />
       <p className="text-sm text-muted">
-        Status, notes, prerequisites and resources aren’t built yet.
+        Notes, prerequisites and resources aren’t built yet.
       </p>
     </div>
   );

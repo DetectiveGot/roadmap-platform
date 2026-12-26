@@ -61,26 +61,31 @@ export function MenuItem({
   return <DropdownMenu.Item className={cn(itemStyles, className)} {...props} />;
 }
 
-/** One option in `MenuChoices`. The menu stays open so the result is visible. */
+/** One option in `MenuChoices`. The menu stays open unless `closes` is set. */
 export function MenuChoice({
   value,
   onChoose,
+  closes = false,
+  className,
   children,
 }: {
   value: string;
   onChoose: () => void;
+  closes?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <DropdownMenu.RadioItem
       value={value}
       onSelect={(event) => {
-        event.preventDefault();
+        if (!closes) event.preventDefault();
         onChoose();
       }}
       className={cn(
         itemStyles,
         "justify-between data-[state=checked]:bg-raised data-[state=checked]:font-semibold",
+        className,
       )}
     >
       {children}
