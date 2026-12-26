@@ -210,7 +210,7 @@ The application communicates with a Go backend through a REST API.
 
 Use the OpenAPI specification to understand available data and operations.
 
-Use React Flow for the viewer's rendering and interactions. ELK.js is the proposed engine for automatic layout. See the [frontend graph data and layout design](../software-architecture.md#dependency-graph-viewer).
+Use React Flow for the viewer's rendering and interactions. Dagre arranges the topics automatically. See the [frontend graph data and layout design](../software-architecture.md#dependency-graph-viewer).
 
 During the design phase, use realistic mock data and simulated interactions. Do not implement backend services or change the API contract.
 
