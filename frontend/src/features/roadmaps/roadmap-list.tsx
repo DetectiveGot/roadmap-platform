@@ -10,11 +10,11 @@ import { errorMessage, isUnconfirmed } from "@/lib/api/errors";
 import { type Roadmap, useRoadmaps } from "@/lib/api/roadmaps";
 import { cn } from "@/lib/cn";
 import { formatDay, formatPercent } from "@/lib/format";
+import { NO_TEXT } from "@/lib/title-text";
 import {
   CreateRoadmapDialog,
   DeleteRoadmapDialog,
   EditRoadmapDialog,
-  NO_TEXT,
 } from "./roadmap-dialogs";
 import { type RoadmapActions, RoadmapMenu } from "./roadmap-menu";
 

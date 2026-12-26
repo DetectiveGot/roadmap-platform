@@ -10,12 +10,14 @@ import { type ReactNode, useState } from "react";
  */
 export function Dialog({
   title,
+  subtitle,
   describedBy,
   busy = false,
   onClose,
   children,
 }: {
   title: string;
+  subtitle?: string;
   describedBy?: string;
   busy?: boolean;
   onClose: () => void;
@@ -46,9 +48,12 @@ export function Dialog({
           className="fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] flex-col gap-6 overflow-y-auto rounded-t-xl border-t border-outline bg-panel px-5 pt-3 pb-7 sm:inset-0 sm:m-auto sm:h-fit sm:w-120 sm:rounded-xl sm:border sm:p-7"
         >
           <div className="mx-auto h-1 w-9 shrink-0 rounded-sm bg-edge sm:hidden" />
-          <RadixDialog.Title className="text-xl font-semibold wrap-anywhere sm:text-2xl">
-            {title}
-          </RadixDialog.Title>
+          <div className="flex flex-col gap-1 wrap-anywhere">
+            <RadixDialog.Title className="text-xl font-semibold sm:text-2xl">
+              {title}
+            </RadixDialog.Title>
+            {subtitle && <p className="text-sub">{subtitle}</p>}
+          </div>
           {children}
         </RadixDialog.Content>
       </RadixDialog.Portal>

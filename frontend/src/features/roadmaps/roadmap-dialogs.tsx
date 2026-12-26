@@ -2,21 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Button } from "@/components/button";
-import { Dialog, DialogActions } from "@/components/dialog";
-import { Notice } from "@/components/message";
-import { TextArea, TextField } from "@/components/text-field";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { TextFormDialog } from "@/components/text-form-dialog";
 import { errorMessage, isUnconfirmed } from "@/lib/api/errors";
 import {
   type Roadmap,
-  type RoadmapText,
-  toBody,
   useCreateRoadmap,
   useDeleteRoadmap,
   useEditRoadmap,
 } from "@/lib/api/roadmaps";
-
-export const NO_TEXT: RoadmapText = { title: "", description: "" };
+import { changedFields, NO_TEXT, type TitleText } from "@/lib/title-text";
 
 /**
  * `onClose` receives the text to bring back next time. It is empty unless the
@@ -26,8 +21,8 @@ export function CreateRoadmapDialog({
   initial,
   onClose,
 }: {
-  initial: RoadmapText;
-  onClose: (keep: RoadmapText) => void;
+  initial: TitleText;
+  onClose: (keep: TitleText) => void;
 }) {
   const router = useRouter();
   const create = useCreateRoadmap();
@@ -35,8 +30,8 @@ export function CreateRoadmapDialog({
   const sending = useRef(false);
   const unconfirmed = isUnconfirmed(create.error);
   return (
-    <RoadmapForm
-      heading="Create roadmap"
+    <TextFormDialog
+      title="Create roadmap"
       initial={initial}
       problem={
         create.error && {
@@ -83,8 +78,8 @@ export function EditRoadmapDialog({
   });
   const unconfirmed = isUnconfirmed(edit.error);
   return (
-    <RoadmapForm
-      heading="Edit roadmap"
+    <TextFormDialog
+      title="Edit roadmap"
       initial={opened}
       problem={
         edit.error && {
@@ -97,19 +92,9 @@ export function EditRoadmapDialog({
         }
       }
       submitLabel={unconfirmed ? "Save again" : "Save changes"}
-      closeLabel="Cancel"
       busy={edit.isPending}
       onSubmit={(text) => {
-        const { title, description } = toBody(text);
-        const before = toBody(opened);
-        // A failed try may still have been saved, so send its fields again even
-        // if the user changed them back.
-        const tried = edit.variables ?? {};
-        const changes = {
-          ...((title !== before.title || "title" in tried) && { title }),
-          ...((description !== before.description ||
-            "description" in tried) && { description }),
-        };
+        const changes = changedFields(opened, text, edit.variables);
         if (Object.keys(changes).length === 0) return onClose();
         edit.mutate(changes, { onSuccess: onClose });
       }}
@@ -128,133 +113,20 @@ export function DeleteRoadmapDialog({
   onClose: () => void;
 }) {
   const remove = useDeleteRoadmap(roadmap.id);
-  const unconfirmed = isUnconfirmed(remove.error);
-  // Stays busy after deleting, until another page replaces this one.
-  const busy = remove.isPending || remove.isSuccess;
   return (
-    <Dialog
-      title={`Delete ${roadmap.title}?`}
-      describedBy="delete-roadmap-warning"
-      busy={busy}
+    <DeleteDialog
+      title={roadmap.title}
+      kind="roadmap"
+      // Stays busy after deleting, until another page replaces this one.
+      busy={remove.isPending || remove.isSuccess}
+      error={remove.error}
+      onDelete={() => remove.mutate(undefined, { onSuccess: onDeleted })}
       onClose={onClose}
     >
-      <div className="flex flex-col gap-5">
-        {remove.error && (
-          <Notice
-            title={
-              unconfirmed
-                ? "We couldn’t confirm this roadmap was deleted"
-                : "We couldn’t delete this roadmap"
-            }
-            description={
-              unconfirmed
-                ? "Check your connection, then try again."
-                : errorMessage(remove.error)
-            }
-          />
-        )}
-        <p id="delete-roadmap-warning" className="text-sub">
-          This permanently deletes the roadmap and all its topics,
-          prerequisites, notes and resources. You can’t undo this.
-        </p>
-      </div>
-      <DialogActions>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={onClose}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="danger"
-          disabled={busy}
-          onClick={() => remove.mutate(undefined, { onSuccess: onDeleted })}
-        >
-          {busy
-            ? "Deleting…"
-            : remove.error
-              ? "Try again"
-              : "Delete roadmap"}
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-function RoadmapForm({
-  heading,
-  initial,
-  problem,
-  submitLabel,
-  closeLabel,
-  busy,
-  onSubmit,
-  onClose,
-}: {
-  heading: string;
-  initial: RoadmapText;
-  problem: { title: string; description: string } | null;
-  submitLabel: string;
-  closeLabel: string;
-  busy: boolean;
-  onSubmit: (text: RoadmapText) => void;
-  onClose: (text: RoadmapText) => void;
-}) {
-  const [text, setText] = useState(initial);
-  const [titleMissing, setTitleMissing] = useState(false);
-  const titleField = useRef<HTMLInputElement>(null);
-
-  return (
-    <Dialog title={heading} busy={busy} onClose={() => onClose(text)}>
-      <form
-        noValidate
-        className="flex flex-col gap-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy) return;
-          if (!text.title.trim()) {
-            setTitleMissing(true);
-            titleField.current?.focus();
-            return;
-          }
-          onSubmit(text);
-        }}
-      >
-        <div className="flex flex-col gap-5">
-          {problem && <Notice {...problem} />}
-          <TextField
-            ref={titleField}
-            label="Title"
-            required
-            disabled={busy}
-            value={text.title}
-            onChange={(title) => {
-              setText({ ...text, title });
-              setTitleMissing(false);
-            }}
-            error={titleMissing ? "Enter a title" : undefined}
-          />
-          <TextArea
-            label="Description"
-            disabled={busy}
-            value={text.description}
-            onChange={(description) => setText({ ...text, description })}
-          />
-        </div>
-        <DialogActions>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => onClose(text)}
-          >
-            {closeLabel}
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : submitLabel}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+      <p>
+        This permanently deletes the roadmap and all its topics, prerequisites,
+        notes and resources. You can’t undo this.
+      </p>
+    </DeleteDialog>
   );
 }
