@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { type TextChanges, type TitleText, toBody } from "@/lib/title-text";
 import { descendantsOf } from "@/lib/topic-tree";
-import { ApiError, isUnconfirmed } from "./errors";
+import { ignoreCode, isUnconfirmed } from "./errors";
 import { request } from "./request";
 import { reloadList, roadmapKey } from "./roadmaps";
 import type { components } from "./schema";
@@ -92,16 +92,6 @@ export function useReloadRoadmap(roadmapId: string) {
   return () => void reloadRoadmap(client, roadmapId);
 }
 
-/** Deleting something already gone counts as deleted. */
-async function ignoreMissing(request: Promise<unknown>) {
-  try {
-    await request;
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "NOT_FOUND") return;
-    throw error;
-  }
-}
-
 export function useCreateTopic(roadmapId: string, parentId: string | null) {
   return useMutation({
     mutationFn: (text: TitleText) =>
@@ -140,7 +130,8 @@ export function useDeleteTopic({ id, roadmap_id }: Topic) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      ignoreMissing(
+      ignoreCode(
+        "NOT_FOUND",
         request("delete", "/topics/{topic_id}", { params: { topic_id: id } }),
       ),
     onSuccess: () => {
@@ -155,10 +146,38 @@ export function useDeleteTopic({ id, roadmap_id }: Topic) {
   });
 }
 
+/** Only for a topic without subtopics. */
+export function useChangeStatus({ id, roadmap_id }: Topic) {
+  return useMutation({
+    mutationFn: (status: LearningStatus) =>
+      request("patch", "/topics/{topic_id}/status", {
+        params: { topic_id: id },
+        body: { status },
+      }),
+    onSettled: useReloadAfterChange(roadmap_id),
+  });
+}
+
+/** A link that already exists counts as added: an earlier try may have worked. */
+export function useAddDependency(roadmapId: string) {
+  return useMutation({
+    mutationFn: (link: Pick<Dependency, "prerequisite_id" | "dependent_id">) =>
+      ignoreCode(
+        "DEPENDENCY_ALREADY_EXISTS",
+        request("post", "/roadmaps/{roadmap_id}/dependencies", {
+          params: { roadmap_id: roadmapId },
+          body: link,
+        }),
+      ),
+    onSettled: useReloadAfterChange(roadmapId),
+  });
+}
+
 export function useRemoveDependency(roadmapId: string) {
   return useMutation({
     mutationFn: ({ prerequisite_id, dependent_id }: Dependency) =>
-      ignoreMissing(
+      ignoreCode(
+        "NOT_FOUND",
         request(
           "delete",
           "/roadmaps/{roadmap_id}/dependencies/{prerequisite_id}/{dependent_id}",
