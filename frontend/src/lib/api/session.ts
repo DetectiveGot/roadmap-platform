@@ -1,6 +1,21 @@
 import { errorFromResponse } from "./errors";
 import { send } from "./send";
 
+/** Signing in is a page visit, not a request: Google shows its own page. */
+export const GOOGLE_SIGN_IN_URL = `${process.env.NEXT_PUBLIC_API_URL}/auth/google`;
+
+const listeners = new Set<() => void>();
+
+/** Runs `listener` when any request finds that the session is over. */
+export function onSessionEnded(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export function reportSessionEnded() {
+  listeners.forEach((listener) => listener());
+}
+
 /**
  * Only one tab at a time can hold this lock. A refresh token works once, and
  * the backend ends the session if it sees the same one again, so two tabs must
