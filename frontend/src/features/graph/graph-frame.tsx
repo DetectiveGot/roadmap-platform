@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import { OutdatedNotice, RoadmapErrorPage } from "@/components/roadmap-error";
 import { ViewSwitch } from "@/components/view-switch";
 import { isMissing } from "@/lib/api/errors";
@@ -13,11 +13,15 @@ import {
   useDependencies,
   useTopics,
 } from "@/lib/api/topics";
+import { cn } from "@/lib/cn";
 import { useIsPhone } from "@/lib/phone";
 import { ancestorsOf, isLeaf } from "@/lib/topic-tree";
+import { BlockedGroup } from "./blocked-group";
 import { GraphCanvas } from "./graph-canvas";
 import { findGroup } from "./graph-group";
 import { EmptyGraph, LoadingGraph, MissingTopic } from "./graph-messages";
+import { FocusRequest, LevelLink } from "./level-link";
+import { cardButtonId } from "./topic-card";
 import { DetailsPanel, DetailsScreen } from "./topic-details";
 import { useMismatch } from "./use-mismatch";
 import { type GraphAddress, useSelection } from "./use-selection";
@@ -43,6 +47,7 @@ export function GraphFrame({
   renderBlockedCard: (topic: Topic, topics: Topic[]) => ReactNode;
 }) {
   const isPhone = useIsPhone();
+  const focusRequest = useRef<string | null>(null);
   const { select, close } = useSelection(roadmapId, isPhone);
   const roadmap = useRoadmap(roadmapId);
   const topics = useTopics(roadmapId);
@@ -110,6 +115,10 @@ export function GraphFrame({
     ? [...ancestorsOf(topics.data ?? [], group.parent.id), group.parent]
     : [];
 
+  // Phones get their own layout in the next part.
+  const blockedParent =
+    !isPhone && group?.parent?.available === false ? group.parent : null;
+
   function details() {
     const topic = group?.selected;
     if (!topic || !topics.data || !links.data) return null;
@@ -127,7 +136,11 @@ export function GraphFrame({
         blockedCard={
           topic.available ? null : renderBlockedCard(topic, topics.data)
         }
-        onClose={() => close(topic.id, topic.parent_id)}
+        onClose={() => {
+          close(topic.id, topic.parent_id);
+          // The Close button disappears, so continue at the topic's card.
+          if (!isPhone) document.getElementById(cardButtonId(topic.id))?.focus();
+        }}
       />
     );
   }
@@ -145,7 +158,11 @@ export function GraphFrame({
         // Between the bars, the graph can still be dragged.
         <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-4 *:pointer-events-auto">
           <Location
-            names={[roadmap.data?.title, ...parents.map(({ title }) => title)]}
+            roadmapId={roadmapId}
+            levels={[
+              { id: null, title: roadmap.data?.title },
+              ...parents.map(({ id, title }) => ({ id, title })),
+            ]}
           />
           <div className="flex shrink-0 items-center gap-2.5">
             {viewSwitch}
@@ -153,10 +170,20 @@ export function GraphFrame({
           </div>
         </div>
       )}
+      {blockedParent && (
+        <div className="absolute top-19 left-4 z-10 max-w-160 pr-4">
+          <BlockedGroup roadmapId={roadmapId} parentId={blockedParent.id} />
+        </div>
+      )}
       {/* Always present, because screen readers only announce changes inside it. */}
       <div role="status" className="contents">
         {loaded && (error || mismatched) && (
-          <div className="absolute inset-x-4 top-32 z-10 mx-auto max-w-130 md:top-20">
+          <div
+            className={cn(
+              "absolute inset-x-4 top-32 z-10 mx-auto max-w-130",
+              !blockedParent && "md:top-20",
+            )}
+          >
             <OutdatedNotice
               error={error}
               isRetrying={outdated.some(({ isFetching }) => isFetching)}
@@ -174,32 +201,56 @@ export function GraphFrame({
     </div>
   );
   return (
-    <div className="flex h-dvh">
-      {page}
-      {details()}
-    </div>
+    <FocusRequest value={focusRequest}>
+      <div className="flex h-dvh">
+        {page}
+        {details()}
+      </div>
+    </FocusRequest>
   );
 }
 
-/** Which roadmap and level this is. The names become links in a later part. */
-function Location({ names }: { names: (string | undefined)[] }) {
+/** Which roadmap and level this is, with a link to each level above it. */
+function Location({
+  roadmapId,
+  levels,
+}: {
+  roadmapId: string;
+  /** From the top level, whose ID is `null`, to the one on the screen. */
+  levels: { id: string | null; title: string | undefined }[];
+}) {
   return (
-    <div className="flex h-12 min-w-0 items-center gap-2.5 rounded-lg border border-outline bg-panel px-4 text-sm">
+    <nav
+      aria-label="Levels"
+      className="flex h-12 min-w-0 items-center gap-2.5 rounded-lg border border-outline bg-panel px-4 text-sm"
+    >
       <Link href="/" className="text-lg font-semibold text-brand">
         Roadmap
       </Link>
-      {names.map(
-        (name, index) =>
-          name && (
+      {levels.map(
+        ({ id, title }, index) =>
+          title && (
             <span
-              key={index}
-              className="flex min-w-0 items-center gap-2.5 font-medium last:font-semibold"
+              key={id}
+              className="flex min-w-0 items-center gap-2.5 font-medium"
             >
               <ChevronRight aria-hidden className="size-3 shrink-0 text-muted" />
-              <span className="truncate">{name}</span>
+              {index === levels.length - 1 ? (
+                <span aria-current="page" className="truncate font-semibold">
+                  {title}
+                </span>
+              ) : (
+                <LevelLink
+                  roadmapId={roadmapId}
+                  groupId={id}
+                  className="truncate py-2 text-sub hover:text-fg"
+                >
+                  {title}
+                </LevelLink>
+              )}
             </span>
           ),
       )}
-    </div>
+    </nav>
   );
 }

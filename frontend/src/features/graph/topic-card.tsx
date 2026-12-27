@@ -6,14 +6,16 @@ import {
   Position,
   useViewportStore,
 } from "@xyflow/react";
-import { Lock } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Lock } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { STATUS_LABELS, StatusIcon } from "@/components/status-icon";
 import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
-import { cardDetail } from "./card-size";
+import { isLeaf } from "@/lib/topic-tree";
+import { type CardDetail, cardDetail } from "./card-size";
 import type { Mark } from "./graph-group";
+import { FocusRequest, LevelLink } from "./level-link";
 
 export type TopicCardData = {
   topic: Topic;
@@ -22,6 +24,8 @@ export type TopicCardData = {
   /** Counts the topics inside it. Only for big cards with subtopics. */
   learned: { count: number; total: number } | null;
   mark?: Mark;
+  /** Tab stops at one card only. The arrow keys move to the others. */
+  isTabStop?: boolean;
 };
 
 export type TopicNode = Node<TopicCardData, "topic">;
@@ -32,9 +36,52 @@ export function TopicCard({
   sourcePosition = Position.Right,
   targetPosition = Position.Left,
 }: NodeProps<TopicNode>) {
+  const { topic, isSmallGroup, isTabStop = false } = data;
+  // Only draws again when the answer changes, not on every step of zooming.
+  const detail = useViewportStore(({ transform }) =>
+    cardDetail(transform[2], isSmallGroup),
+  );
+  const [pointedAt, setPointedAt] = useState<NameSide | null>(null);
+  const [focused, setFocused] = useState<NameSide | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const requestRef = useContext(FocusRequest);
+  useEffect(() => {
+    const request = requestRef.current;
+    if (!isTabStop || (request !== topic.id && request !== "first")) return;
+    requestRef.current = null;
+    button.current?.focus({ preventScroll: true });
+  }, [isTabStop, topic.id, requestRef]);
+
   return (
     <>
-      <CardContent {...data} />
+      {/* Covers the card. React Flow hears its clicks, and selects the topic. It is
+          first, so Tab reaches the card before the link on it. */}
+      <button
+        ref={button}
+        type="button"
+        id={cardButtonId(topic.id)}
+        tabIndex={isTabStop ? 0 : -1}
+        aria-label={describeCard(data)}
+        aria-current={data.mark === "selected"}
+        onPointerEnter={({ currentTarget }) => setPointedAt(sideFor(currentTarget))}
+        onPointerLeave={() => setPointedAt(null)}
+        onFocus={({ target }) =>
+          setFocused(target.matches(":focus-visible") ? sideFor(target) : null)
+        }
+        onBlur={() => setFocused(null)}
+        className={cn(
+          "absolute inset-0 cursor-pointer rounded-lg",
+          // Drawn thicker, because everything looks smaller here.
+          detail === "name" && "focus-visible:outline-4",
+          detail === "icon" &&
+            "focus-visible:outline-8 focus-visible:outline-offset-6",
+        )}
+      />
+      <CardContent
+        {...data}
+        detail={detail}
+        nameSide={pointedAt ?? focused}
+      />
       {/* Invisible points where React Flow attaches the arrows. */}
       <Handle type="source" position={sourcePosition} style={handleStyle} />
       <Handle type="target" position={targetPosition} style={handleStyle} />
@@ -49,19 +96,41 @@ const handleStyle = {
   visibility: "hidden",
 } as const;
 
-function CardContent(data: TopicCardData) {
+/** The side of a zoomed-out card where its name starts. It grows inwards. */
+type NameSide = "start" | "end";
+const sideFor = (card: Element): NameSide =>
+  card.getBoundingClientRect().x < window.innerWidth / 2 ? "start" : "end";
+
+/** To give a card the keyboard focus from outside the graph. */
+export const cardButtonId = (topicId: string) => `card-${topicId}`;
+
+const describeState = (topic: Topic) =>
+  `${describeProgress(topic)}${topic.available ? "" : " · Blocked"}`;
+
+/** Everything the card shows, for screen readers. */
+function describeCard({ topic, mark }: TopicCardData) {
+  const name = `${topic.title} · ${describeState(topic)}`;
+  if (!mark || mark === "selected") return name;
+  return `${name} · ${MARK_LABELS[mark]}`;
+}
+
+const MARK_LABELS = { prerequisite: "Prerequisite", neededFor: "Needed for" };
+
+type ContentProps = TopicCardData & {
+  detail: CardDetail;
+  /** `null` while the name of a zoomed-out card is not shown. */
+  nameSide: NameSide | null;
+};
+
+function CardContent({ detail, nameSide, ...data }: ContentProps) {
   const { isSmallGroup, mark } = data;
-  // Only draws again when the answer changes, not on every step of zooming.
-  const detail = useViewportStore(({ transform }) =>
-    cardDetail(transform[2], isSmallGroup),
-  );
-  if (detail === "icon") return <IconCard {...data} />;
+  if (detail === "icon") return <IconCard {...data} nameSide={nameSide} />;
   if (detail === "name") return <NameCard {...data} />;
   return (
     <>
       {mark && mark !== "selected" && (
         <p className="absolute bottom-full left-0.5 mb-1.5 text-xs font-semibold">
-          {mark === "prerequisite" ? "Prerequisite" : "Needed for"}
+          {MARK_LABELS[mark]}
         </p>
       )}
       {isSmallGroup ? <BigCard {...data} /> : <SmallCard {...data} />}
@@ -70,7 +139,7 @@ function CardContent(data: TopicCardData) {
 }
 
 const cardStyles =
-  "flex size-full cursor-pointer rounded-lg border border-outline bg-panel";
+  "flex size-full rounded-lg border border-outline bg-panel";
 const linkedStyles = "border-(length:--graph-line) border-fg";
 const markStyles: Record<Mark, string> = {
   selected: "border-(length:--graph-line-selected) border-fg bg-raised",
@@ -80,7 +149,8 @@ const markStyles: Record<Mark, string> = {
 /** Text at the top left. Zoomed out, there is only one thing, in the middle. */
 const textCardStyles = cn(cardStyles, "flex-col gap-1 px-3.5 py-3");
 
-function BigCard({ topic, learned, mark }: TopicCardData) {
+function BigCard(data: TopicCardData) {
+  const { topic, learned, mark } = data;
   const { title, available, progress } = topic;
   if (!learned) {
     return (
@@ -113,24 +183,50 @@ function BigCard({ topic, learned, mark }: TopicCardData) {
       <p className="text-sm text-sub">
         {learned.count} of {learned.total} learned
       </p>
-      <div className="flex h-6 items-center text-card-sm">
+      <div className="flex h-6 items-center justify-between gap-2 text-card-sm">
         <Availability available={available} />
+        <SubtopicsLink {...data} />
       </div>
     </div>
   );
 }
 
-function SmallCard({ topic, mark }: TopicCardData) {
+function SmallCard(data: TopicCardData) {
+  const { topic, mark } = data;
   return (
     <div className={cn(textCardStyles, mark && markStyles[mark])}>
       <div className="flex items-center gap-2 text-card">
         <Title>{topic.title}</Title>
         <BlockedIcon topic={topic} className="size-3.25" />
       </div>
-      <div className="flex text-card-sm">
+      <div className="flex justify-between text-card-sm">
         <Status topic={topic} />
+        {!isLeaf(topic) && <SubtopicsLink {...data} />}
       </div>
     </div>
+  );
+}
+
+/** Above the button that covers the card, so it can be clicked by itself. */
+function SubtopicsLink({ topic, isSmallGroup, isTabStop }: TopicCardData) {
+  return (
+    <LevelLink
+      roadmapId={topic.roadmap_id}
+      groupId={topic.id}
+      aria-label={`Subtopics of ${topic.title}`}
+      // Reached from its card with Tab. The other cards are not in the way.
+      tabIndex={isTabStop ? 0 : -1}
+      // Otherwise this would also select the topic.
+      onClick={(event) => event.stopPropagation()}
+      className={cn(
+        "relative z-10 -my-2 -mr-2 flex items-center rounded-md py-2 pr-2 font-semibold text-link",
+        // Small cards only just have room for it beside "100% learned".
+        isSmallGroup ? "gap-1.5 pl-3" : "gap-1 pl-1 text-xs",
+      )}
+    >
+      Subtopics
+      <ChevronRight aria-hidden className="size-3" />
+    </LevelLink>
   );
 }
 
@@ -153,33 +249,33 @@ function NameCard({ topic, isSmallGroup, mark }: TopicCardData) {
   );
 }
 
-/** Pointing at it shows the name at its normal size. */
-function IconCard({ topic, mark }: TopicCardData) {
-  const [isPointedAt, setPointedAt] = useState(false);
-  const state = `${describeProgress(topic)}${topic.available ? "" : " · Blocked"}`;
+/** Pointing at it, or reaching it with the keyboard, shows its name. */
+function IconCard({
+  topic,
+  mark,
+  nameSide,
+}: Omit<ContentProps, "detail">) {
   return (
     <div
-      onPointerEnter={() => setPointedAt(true)}
-      onPointerLeave={() => setPointedAt(false)}
       className={cn(
         cardStyles,
-        "pointer-events-auto items-center justify-center",
+        "items-center justify-center",
         mark && markStyles[mark],
         // Drawn thicker, because everything looks a lot smaller here.
         mark && "outline-3 outline-fg",
-        (isPointedAt || mark === "selected") && "outline-6 outline-fg",
+        (nameSide || mark === "selected") && "outline-6 outline-fg",
       )}
     >
       <StatusOrProgressIcon topic={topic} className="size-14" />
-      <span className="sr-only">{`${topic.title} · ${state}`}</span>
-      {isPointedAt && (
+      {nameSide && (
         <NodeToolbar
           isVisible
+          align={nameSide}
           aria-hidden
           className="pointer-events-none flex max-w-100 rounded-md border border-outline bg-raised px-2.5 py-1.5 text-sm font-medium"
         >
           <span className="truncate">{topic.title}</span>
-          <span className="shrink-0 whitespace-pre"> · {state}</span>
+          <span className="shrink-0 whitespace-pre"> · {describeState(topic)}</span>
         </NodeToolbar>
       )}
     </div>
@@ -206,7 +302,7 @@ export const describeProgress = ({ status, progress }: Topic) =>
 
 function Status({ topic }: { topic: Topic }) {
   return (
-    <span className="flex items-center gap-1.5 text-sub">
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-sub">
       {topic.status && (
         <StatusIcon status={topic.status} className="size-3.5" />
       )}
@@ -238,14 +334,11 @@ function BlockedIcon({
 }) {
   if (topic.available) return null;
   return (
-    <>
-      <Lock
-        aria-hidden
-        strokeWidth={LOCK_STROKE}
-        className={cn("shrink-0 text-muted", className)}
-      />
-      <span className="sr-only">Blocked</span>
-    </>
+    <Lock
+      aria-hidden
+      strokeWidth={LOCK_STROKE}
+      className={cn("shrink-0 text-muted", className)}
+    />
   );
 }
 

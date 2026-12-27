@@ -4,16 +4,26 @@ import {
   type Edge,
   Position,
   ReactFlow,
+  type ReactFlowInstance,
   useReactFlow,
   useViewportStore,
 } from "@xyflow/react";
 import { Minus, Plus } from "lucide-react";
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useContext,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { useIsPhone } from "@/lib/phone";
 import { countStatuses, descendantsOf, isLeaf } from "@/lib/topic-tree";
 import type { ArrangeInput, Arrangement } from "./arrange";
+import { firstCard, isArrowKey, nextCard, type PlacedCard } from "./card-keys";
 import {
   cardHeight,
   cardLayout,
@@ -23,6 +33,7 @@ import {
 } from "./card-size";
 import { type GraphGroup, markTopics } from "./graph-group";
 import { GraphProblem, LoadingGraph } from "./graph-messages";
+import { FocusRequest } from "./level-link";
 import { TopicCard, type TopicNode } from "./topic-card";
 import { useArrangement } from "./use-arrangement";
 import { openingView, type Screen, viewShowing, wholeView } from "./view";
@@ -32,6 +43,8 @@ const nodeTypes = { topic: TopicCard };
 
 /** On phones the bars are above the graph instead of on top of it. */
 const DESKTOP_MARGIN = { top: 88, right: 40, bottom: 80, left: 40 };
+/** The message about a blocked group takes up more space at the top. */
+const BLOCKED_MARGIN = { ...DESKTOP_MARGIN, top: 140 };
 const PHONE_MARGIN = { top: 24, right: 20, bottom: 88, left: 20 };
 
 /** One group of topics, with arrows from each topic to the ones that need it. */
@@ -102,6 +115,8 @@ function ArrangedGraph({
   onSelect: (topicId: string) => void;
 }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const flow = useRef<ReactFlowInstance<TopicNode, Edge> | null>(null);
+  const requestRef = useContext(FocusRequest);
   const isSmall = isSmallGroup(group.topics.length);
   const { direction } = input;
   const nodes = useMemo(
@@ -109,20 +124,65 @@ function ArrangedGraph({
     [group.topics, topics, arrangement, direction],
   );
   const edges = useMemo(() => toEdges(group.links), [group.links]);
-  const marked = useMemo(
-    () => markSelection(nodes, edges, group),
-    [nodes, edges, group],
-  );
   const selectedId = group.selected?.id;
+  const cards = useMemo(
+    () =>
+      input.cards.map((card) => ({ ...card, ...arrangement.positions[card.id] })),
+    [input.cards, arrangement],
+  );
+  // The last card used. Tab comes back to it.
+  const [lastId, setLastId] = useState<string | null>(null);
+  const tabStop = (
+    cards.find(({ id }) => id === lastId) ??
+    cards.find(({ id }) => id === selectedId) ??
+    firstCard(cards, direction)
+  )?.id;
+  const marked = useMemo(
+    () => markSelection(nodes, edges, group, tabStop),
+    [nodes, edges, group, tabStop],
+  );
   const screenOf = ({ clientWidth, clientHeight }: HTMLDivElement): Screen => ({
     width: clientWidth,
     height: clientHeight,
-    margin: isPhone ? PHONE_MARGIN : DESKTOP_MARGIN,
+    margin: isPhone
+      ? PHONE_MARGIN
+      : group.parent?.available === false
+        ? BLOCKED_MARGIN
+        : DESKTOP_MARGIN,
   });
+
+  function moveWithKeys(event: KeyboardEvent<HTMLDivElement>) {
+    const { key, target } = event;
+    if (!isArrowKey(key) || !tabStop || !isInCard(target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const next = nextCard(cards, tabStop, key, direction);
+    if (!next) return;
+    // The card takes the focus itself, because it may not be drawn yet.
+    requestRef.current = next.id;
+    setLastId(next.id);
+  }
+
+  /** Reaching a card with the keyboard brings it onto the screen. */
+  function showFocused(target: Element) {
+    const id = target.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    const card = cards.find((card) => card.id === id);
+    if (!card || !element || !flow.current) return;
+    setLastId(card.id);
+    if (!target.matches(":focus-visible")) return;
+    const { getViewport, setViewport } = flow.current;
+    const before = getViewport();
+    const after = viewShowing(before, card, screenOf(element));
+    if (after.x !== before.x || after.y !== before.y) {
+      void setViewport(after, animation());
+    }
+  }
 
   return (
     <div
       ref={setElement}
+      onKeyDown={moveWithKeys}
+      onFocus={({ target }) => showFocused(target)}
       className="size-full [--xy-background-color:var(--color-bg)] [--xy-edge-stroke-width:var(--graph-line)] [--xy-edge-stroke:var(--color-edge)]"
     >
       {/* The first view depends on the size of the screen, so wait for it. */}
@@ -133,7 +193,14 @@ function ArrangedGraph({
           aria-label="Dependency graph"
           nodes={marked.nodes}
           edges={marked.edges}
-          onNodeClick={(_event, { id }) => onSelect(id)}
+          onInit={(instance) => {
+            flow.current = instance;
+          }}
+          onNodeClick={(_event, { id }) => {
+            // Not every browser gives the focus to a button that is clicked.
+            setLastId(id);
+            onSelect(id);
+          }}
           nodeTypes={nodeTypes}
           defaultViewport={openingView(
             arrangement,
@@ -161,10 +228,7 @@ function ArrangedGraph({
           <KeepInView
             selectedId={selectedId}
             keepMiddle={isSmall}
-            getCard={(id) => {
-              const size = input.cards.find((card) => card.id === id);
-              return size && { ...size, ...arrangement.positions[id] };
-            }}
+            getCard={(id) => cards.find((card) => card.id === id)}
             getScreen={() => screenOf(element)}
           />
           <Background gap={24} size={2} color="var(--color-line)" />
@@ -234,6 +298,9 @@ function countLearned(topics: Topic[], topic: Topic) {
   };
 }
 
+const isInCard = (target: EventTarget) =>
+  target instanceof Element && target.closest(".react-flow__node") !== null;
+
 const toEdges = (links: GraphGroup["links"]): Edge[] =>
   links.map(({ prerequisite_id, dependent_id }) => ({
     id: `${prerequisite_id}>${dependent_id}`,
@@ -244,15 +311,27 @@ const toEdges = (links: GraphGroup["links"]): Edge[] =>
   }));
 
 /** Other cards and arrows stay the same objects, so they are not drawn again. */
-function markSelection(nodes: TopicNode[], edges: Edge[], group: GraphGroup) {
+function markSelection(
+  nodes: TopicNode[],
+  edges: Edge[],
+  group: GraphGroup,
+  tabStop: string | undefined,
+) {
   const marks = markTopics(group);
   const id = group.selected?.id;
-  if (id === undefined) return { nodes, edges };
   const isLinked = ({ source, target }: Edge) => source === id || target === id;
   return {
     nodes: nodes.map((node) => {
       const mark = marks.get(node.id);
-      return mark ? { ...node, data: { ...node.data, mark } } : node;
+      const isTabStop = node.id === tabStop;
+      if (!mark && !isTabStop) return node;
+      return {
+        ...node,
+        data: { ...node.data, mark, isTabStop },
+        // React Flow only draws cards outside the screen if they are being
+        // dragged. Tab must always find this one.
+        dragging: isTabStop,
+      };
     }),
     edges: [
       ...edges.filter((edge) => !isLinked(edge)),
@@ -277,9 +356,7 @@ function KeepInView({
   selectedId: string | undefined;
   /** Moves a small group along, so that it stays in the middle. */
   keepMiddle: boolean;
-  getCard: (
-    id: string,
-  ) => { x: number; y: number; width: number; height: number } | undefined;
+  getCard: (id: string) => PlacedCard | undefined;
   getScreen: () => Screen;
 }) {
   const { getViewport, setViewport } = useReactFlow();

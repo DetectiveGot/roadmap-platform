@@ -307,7 +307,9 @@ Approved on 2026-12-27 with the step 11 designs in Figma.
 - **When the details open on desktop**, a small group moves along to stay in the middle. A large group only moves if the details would cover the selected topic.
 - **The words are "Prerequisites" and "Needed for"**, the same as on the topic page.
 - **On phones**, switching from Explorer to Graph shows the graph with the topic marked. Tapping a topic opens its details. After closing them the topic stays marked, so its arrows can be seen.
-- **Keyboard:** Tab enters the graph, arrow keys move between topics, and Enter opens the details.
+- **Keyboard:** Tab enters the graph, arrow keys move between topics, and Enter opens the details. Tab stops at one topic only, the last one used, so nobody has to go through 100 of them. From there Tab goes on to its "Subtopics" link. The graph moves along so the topic is always visible.
+- **Moving between levels:** "Subtopics" on a card goes in, and the names at the top go back up. Each adds a step, so Back works.
+- **A blocked group** says why at the top. It names two topics, and then "and 2 more".
 - **A link to a level without subtopics** shows that topic in its own group instead of an empty graph.
 
 ## 10. Known limits

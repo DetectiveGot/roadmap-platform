@@ -8,6 +8,7 @@ import type { Dependency, Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { linkedTopics } from "@/lib/prerequisites";
 import { isLeaf } from "@/lib/topic-tree";
+import { LevelLink } from "./level-link";
 import { describeProgress } from "./topic-card";
 
 type DetailsProps = {
@@ -112,12 +113,13 @@ function Details({
           Open topic
         </Link>
         {!isLeaf(topic) && (
-          <Link
-            href={`/roadmaps/${topic.roadmap_id}/graph?group=${topic.id}`}
+          <LevelLink
+            roadmapId={topic.roadmap_id}
+            groupId={topic.id}
             className={cn(buttonStyles({ variant: "secondary" }), actionStyles)}
           >
             Open subtopics
-          </Link>
+          </LevelLink>
         )}
       </div>
     </>

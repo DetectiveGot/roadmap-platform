@@ -6,6 +6,12 @@ export function formatPercent(progress: number) {
   return `${rounded}%`;
 }
 
+/** "A", "A and B", or "A, B and 2 more". */
+export function listNames(names: string[]) {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
 /** "today", "21 Dec", or "21 Dec 2025" for another year. */
 export function formatDay(timestamp: string, now = new Date()) {
   const date = new Date(timestamp);

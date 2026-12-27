@@ -44,6 +44,7 @@ const link = (prerequisite_id: string, dependent_id: string) => ({
 
 let topics: Topic[];
 let links: ReturnType<typeof link>[];
+let unmet: { id: string; title: string; status: null }[];
 let failing: string | null;
 let canArrange: boolean;
 let isPhone: boolean;
@@ -70,6 +71,7 @@ beforeEach(() => {
     topic("Models", { available: false }),
   ];
   links = [link("Maths", "Models")];
+  unmet = [];
   failing = null;
   canArrange = true;
   isPhone = false;
@@ -93,6 +95,8 @@ beforeEach(() => {
         ? topics
         : url.endsWith("/dependencies")
           ? links
+          : url.endsWith("/availability")
+            ? { available: false, unmet_prerequisites: unmet }
           : roadmap,
     );
   });
@@ -246,8 +250,15 @@ test("zooming out shows icons with the name for screen readers", async () => {
   const zoomOut = screen.getByRole("button", { name: "Zoom out" });
   for (let press = 0; press < 10; press++) fireEvent.click(zoomOut);
   await waitFor(() => {
-    expect(screen.getByText("Models · Not started · Blocked")).toBeDefined();
+    // Icons only.
+    expect(screen.queryByText("Models")).toBeNull();
   });
+  const models = screen.getByRole("button", {
+    name: "Models · Not started · Blocked",
+  });
+  // Reaching it with the keyboard shows its name.
+  act(() => models.focus());
+  expect(await screen.findByText("Models")).toBeDefined();
   expect(zoomOut.getAttribute("aria-disabled")).toBe("true");
 });
 
@@ -353,4 +364,80 @@ test("reloads once when a link names a topic that is gone, then says so", async 
   await waitFor(() => {
     expect(screen.queryByText("This roadmap may be out of date")).toBeNull();
   });
+});
+
+const cardButton = (name: RegExp) => screen.findByRole("button", { name });
+const press = (key: string) =>
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+
+test("arrow keys move between topics, and Tab stops at one", async () => {
+  open();
+  const maths = await cardButton(/^Maths/);
+  const models = await cardButton(/^Models/);
+  expect([maths.tabIndex, models.tabIndex]).toEqual([0, -1]);
+
+  act(() => maths.focus());
+  press("ArrowRight");
+  await waitFor(() => expect(document.activeElement).toBe(models));
+  expect([maths.tabIndex, models.tabIndex]).toEqual([-1, 0]);
+  // There is nothing further, so it stays.
+  press("ArrowRight");
+  expect(document.activeElement).toBe(models);
+  // Moving does not select. Enter does, which browsers send as a click.
+  expect(window.location.search).toBe("");
+  fireEvent.click(models);
+  const details = within(await screen.findByRole("complementary"));
+  fireEvent.click(details.getByRole("button", { name: "Close details" }));
+  expect(document.activeElement).toBe(models);
+});
+
+test("cards and the location lead to the other levels", async () => {
+  topics.push(
+    topic("Matrices", { parent_id: "Vectors" }),
+    topic("Ranks", { parent_id: "Vectors" }),
+  );
+  topics[2] = topic("Vectors", { parent_id: "Maths", status: null });
+  open({ group: "Maths" });
+  const inside = await screen.findByRole("link", { name: "Subtopics of Vectors" });
+  expect(inside.getAttribute("href")).toBe("/roadmaps/r/graph?group=Vectors");
+  // Tab reaches the card first, and then the link on it.
+  const vectors = await cardButton(/^Vectors/);
+  expect(vectors.compareDocumentPosition(inside)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(screen.queryByRole("link", { name: "Subtopics of Limits" })).toBeNull();
+  cleanup();
+
+  open({ topic: "Ranks" });
+  await graph();
+  const levels = within(screen.getByRole("navigation", { name: "Levels" }));
+  const linkTo = (name: string) =>
+    levels.getByRole("link", { name }).getAttribute("href");
+  expect(linkTo("Machine learning")).toBe("/roadmaps/r/graph");
+  expect(linkTo("Maths")).toBe("/roadmaps/r/graph?group=Maths");
+  // This is the level on the screen.
+  expect(levels.queryByRole("link", { name: "Vectors" })).toBeNull();
+  expect(levels.getByText("Vectors").getAttribute("aria-current")).toBe("page");
+});
+
+test("says why a whole group is blocked", async () => {
+  topics[3] = topic("Models", { status: null, available: false });
+  topics.push(topic("Scoring", { parent_id: "Models", available: false }));
+  unmet = [
+    { id: "Maths", title: "Maths", status: null },
+    { id: "Limits", title: "Limits", status: null },
+  ];
+  open({ group: "Models" });
+  expect(
+    await screen.findByText(
+      "This group is blocked until Maths and Limits are finished",
+    ),
+  ).toBeDefined();
+});
+
+test("says nothing about blocking in a group that is available", async () => {
+  open({ group: "Maths" });
+  await graph();
+  expect(screen.queryByText(/This group is blocked/)).toBeNull();
+  expect(requests.some((url) => url.endsWith("/availability"))).toBe(false);
 });
