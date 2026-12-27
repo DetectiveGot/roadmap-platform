@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { type Topic, useDependencies } from "@/lib/api/topics";
 import { linkedTopics } from "@/lib/prerequisites";
 import {
@@ -5,6 +6,7 @@ import {
   LoadingLines,
   textActionStyles,
 } from "./details-section";
+import { EditPrerequisitesDialog } from "./edit-prerequisites";
 import { hasIcons, TopicLink } from "./topic-link";
 
 /** What this topic needs, and which topics need it. */
@@ -15,6 +17,7 @@ export function TopicPrerequisites({
   topic: Topic;
   topics: Topic[];
 }) {
+  const [editing, setEditing] = useState(false);
   const { data: links, error, refetch } = useDependencies(topic.roadmap_id);
   if (error && !links) {
     return (
@@ -29,7 +32,21 @@ export function TopicPrerequisites({
   const linked = links && linkedTopics(topics, links, topic.id);
   return (
     <>
-      <DetailsSection title="Prerequisites">
+      <DetailsSection
+        title="Prerequisites"
+        action={
+          links && (
+            <button
+              type="button"
+              aria-label="Edit prerequisites"
+              onClick={() => setEditing(true)}
+              className="h-11 cursor-pointer rounded-md px-2 text-sm font-semibold text-link md:h-8"
+            >
+              Edit
+            </button>
+          )
+        }
+      >
         <TopicList
           topics={linked?.prerequisites}
           // A topic without its own can still be blocked by its parent's.
@@ -39,6 +56,14 @@ export function TopicPrerequisites({
       <DetailsSection title="Needed for">
         <TopicList topics={linked?.neededFor} whenEmpty="None yet" />
       </DetailsSection>
+      {editing && links && (
+        <EditPrerequisitesDialog
+          topic={topic}
+          topics={topics}
+          links={links}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </>
   );
 }

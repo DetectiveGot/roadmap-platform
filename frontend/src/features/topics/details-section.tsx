@@ -2,20 +2,26 @@ import { type ReactNode, useId } from "react";
 import { buttonStyles } from "@/components/button";
 import { cn } from "@/lib/cn";
 
-/** A titled part at the side of the topic's page. */
+/** A titled part of the topic's page or of a dialog. */
 export function DetailsSection({
   title,
+  action,
   children,
 }: {
   title: string;
+  /** Shown beside the title. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
-      <h2 id={id} className="flex h-8 items-center text-sm font-medium text-muted">
-        {title}
-      </h2>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 id={id} className="text-sm font-medium text-muted">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );

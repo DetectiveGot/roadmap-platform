@@ -83,7 +83,8 @@ export function TopicPage({
             </div>
           )}
           <div className="order-3 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
-            <TopicPrerequisites topic={topic} topics={topics} />
+            {/* The key closes an open dialog when another topic opens. */}
+            <TopicPrerequisites key={topic.id} topic={topic} topics={topics} />
           </div>
         </div>
       </div>
