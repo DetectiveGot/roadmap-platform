@@ -11,6 +11,7 @@ import { isLeaf } from "@/lib/topic-tree";
 import { BlockedCard } from "./blocked-card";
 import { Subtopics } from "./subtopics";
 import { useTopicActions } from "./topic-actions";
+import { TopicNotes } from "./topic-notes";
 import { TopicPrerequisites } from "./topic-prerequisites";
 import { TopicResources } from "./topic-resources";
 import { TopicStatus } from "./topic-status";
@@ -82,9 +83,9 @@ export function TopicPage({
           >
             {!isLeaf(topic) && <Subtopics topic={topic} topics={topics} />}
             {/* On phones, notes will be the first tab. */}
-            <p className="text-sm text-muted max-md:hidden">
-              Notes aren’t built yet.
-            </p>
+            <div className="max-md:hidden">
+              <TopicNotes topicId={topic.id} />
+            </div>
           </div>
         </div>
         <div className="contents @4xl:flex @4xl:w-70 @4xl:shrink-0 @4xl:flex-col @4xl:gap-8">

@@ -287,6 +287,8 @@ Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the savi
 - **A formula with a mistake** shows as the text that was typed.
 - **Links in notes** may use `https`, `http` or `mailto` (NFR-SEC-07). Resources stay `https` only.
 - **Wide tables and code** scroll sideways inside the note.
+- **HTML typed in a note** shows as typed and never runs. A picture shows only its description.
+- **`$$…$$` is a block**, also on one line. Dollar signs used for money, such as "$5 and $10", are not math.
 
 ## 10. Known limits
 

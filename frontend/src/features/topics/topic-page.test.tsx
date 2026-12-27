@@ -82,6 +82,9 @@ beforeEach(() => {
       return Response.json({ code: "INTERNAL_ERROR", message: "" }, { status: 500 });
     }
     if (url.endsWith("/topics")) return Response.json(topics);
+    if (url.endsWith("/note")) {
+      return Response.json({ code: "NOT_FOUND", message: "" }, { status: 404 });
+    }
     if (url.endsWith("/resources")) return Response.json(resources);
     if (url.endsWith("/dependencies")) return Response.json(links);
     if (url.endsWith("/availability")) {
