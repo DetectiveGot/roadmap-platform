@@ -264,6 +264,17 @@ Approved on 2026-12-26 with the step 8 designs in Figma.
 - **The dialog stays busy until the new topic list has arrived**, so the explorer is already correct when it closes.
 - **Dragging uses the browser's own feature**, not a package.
 
+### 9.9 Topic page: status, prerequisites and resources
+
+Approved on 2026-12-26 with the step 9 designs in Figma.
+
+- **"Blocked" card:** if one topic is in the way, the card names it and links to it. Two or more become a list whose topics can be opened, showing five first and then "Show more".
+- **Changing a status** saves as soon as it is chosen. The button says "Saving…" and cannot be pressed meanwhile. A blocked topic's status can still be changed.
+- **"Edit prerequisites"** lists only the topics beside this one, because only those can be linked. A topic that already depends on this one, directly or through others, is greyed out with the reason, because adding it would make a circle.
+- **Each prerequisite saves at once**, one at a time. If a try that lost its connection was saved after all, trying again counts as added.
+- **Resources are loaded separately**, so a status change does not reload them. If they or the prerequisites fail to load, only that part shows "Try again".
+- **Notes are left out until step 10.** Until then the middle of the page is empty on desktop, and phones show two tabs.
+
 ## 10. Known limits
 
 - **Addresses contain long IDs.** Readable ones would need backend changes.

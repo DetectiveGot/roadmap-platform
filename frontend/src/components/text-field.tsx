@@ -9,6 +9,7 @@ type TextFieldProps = {
   required?: boolean;
   disabled?: boolean;
   error?: string;
+  inputMode?: "url";
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -45,7 +46,7 @@ export function TextArea({
   label,
   onChange,
   ...props
-}: Omit<TextFieldProps, "error" | "ref">) {
+}: Omit<TextFieldProps, "error" | "inputMode" | "ref">) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">

@@ -48,6 +48,19 @@ export function isMissing(error: unknown) {
   );
 }
 
+/**
+ * For an error that means the change is already done, such as deleting something
+ * that is already gone.
+ */
+export async function ignoreCode(code: string, change: Promise<unknown>) {
+  try {
+    await change;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === code) return;
+    throw error;
+  }
+}
+
 const MESSAGES = new Map([
   [NETWORK_ERROR, "We couldn't reach the server. Check your connection."],
   ["UNAUTHORIZED", "Your session has ended. Sign in again to continue."],
