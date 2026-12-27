@@ -1,5 +1,6 @@
 import {
   type QueryClient,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -68,6 +69,7 @@ function assertFits(body: { content: string }) {
 export function useSaveNote(topicId: string) {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: noteKey(topicId),
     mutationFn: async (content: string) => {
       const body = { content };
       assertFits(body);
@@ -80,6 +82,11 @@ export function useSaveNote(topicId: string) {
     onError: () => distrustNote(client, topicId),
     onSettled: () => reloadList(client),
   });
+}
+
+/** Also true for a save that began before the user left and came back. */
+export function useIsSavingNote(topicId: string) {
+  return useIsMutating({ mutationKey: noteKey(topicId) }) > 0;
 }
 
 export function useDeleteNote(topicId: string) {

@@ -145,10 +145,10 @@ function DerivedProgress({ topic, topics }: { topic: Topic; topics: Topic[] }) {
   const inside = descendantsOf(topics, topic.id);
   const { completed, already_known } = countStatuses(inside);
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-none">
+    <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-initial">
       <ProgressBar
         progress={topic.progress}
-        className="min-w-0 flex-1 md:w-50 md:flex-none"
+        className="min-w-0 flex-1 md:w-50 md:flex-initial"
       />
       <span className="font-semibold">{formatPercent(topic.progress)}</span>
       <span className="shrink-0 text-sm text-sub">

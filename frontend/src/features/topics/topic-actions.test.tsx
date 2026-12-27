@@ -401,8 +401,12 @@ function dragEvent(name: "dragStart" | "dragOver" | "drop", target: Element) {
   return event;
 }
 async function drag(name: string) {
-  dragEvent("dragStart", row(name)!);
-  await screen.findByText("Drop it on another topic");
+  // The drag starts in a timer. `act` also waits until the page listens for drops.
+  await act(async () => {
+    dragEvent("dragStart", row(name)!);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  screen.getByText("Drop it on another topic");
 }
 
 test("dragging moves at once when no other status changes", async () => {

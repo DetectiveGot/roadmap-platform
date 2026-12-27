@@ -84,7 +84,8 @@ export function TopicPage({
             {!isLeaf(topic) && <Subtopics topic={topic} topics={topics} />}
             {/* On phones, notes will be the first tab. */}
             <div className="max-md:hidden">
-              <TopicNotes topicId={topic.id} />
+              {/* The key gives each topic its own editor. */}
+              <TopicNotes key={topic.id} topicId={topic.id} />
             </div>
           </div>
         </div>
