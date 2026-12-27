@@ -155,7 +155,7 @@ Notes save by themselves, so they need the most care.
 - Saving starts about one second after typing stops, and when leaving the topic.
 - Only one save runs at a time. If the text changed meanwhile, the newest text is sent next.
 - The screen shows Saving, Saved or the problem. A failed save keeps the text and offers to try again.
-- Leaving with unsaved text shows the "Leave with unsaved note" dialog.
+- Leaving shows the "Leave with unsaved note" dialog only when the latest text could not be saved.
 - **If the session ends while writing**, the sign-in screen replaces the page. The unsaved text is kept in `sessionStorage` under the user's ID and offered back after signing in. It is removed once saved, on logout, and when the tab closes.
 - **Two tabs editing one note:** the last save wins, because the API cannot detect the conflict.
 - A 404 for the note means "no note yet" when the topic exists.
@@ -274,6 +274,19 @@ Approved on 2026-12-26 with the step 9 designs in Figma.
 - **Each prerequisite saves at once**, one at a time. If a try that lost its connection was saved after all, trying again counts as added.
 - **Resources are loaded separately**, so a status change does not reload them. If they or the prerequisites fail to load, only that part shows "Try again".
 - **Notes are left out until step 10.** Until then the middle of the page is empty on desktop, and phones show two tabs.
+
+### 9.10 Notes
+
+Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the saving rules.
+
+- **Opening a topic** shows Preview if it has a note. "Write a note" opens Write.
+- **Typing after a failed save tries again** with the new text. Without new typing, only "Try again" sends it.
+- **Unsaved text is never restored by itself.** The topic says that it was found and offers "Restore it" and "Discard", so old text cannot replace a newer note unnoticed.
+- **An empty note** counts as "No note yet" the next time the topic opens.
+- **A note that is too long to save** stays on screen and asks to be made shorter. The app checks the backend's 4 MiB limit itself, because the browser reports a refused large request as a lost connection.
+- **A formula with a mistake** shows as the text that was typed.
+- **Links in notes** may use `https`, `http` or `mailto` (NFR-SEC-07). Resources stay `https` only.
+- **Wide tables and code** scroll sideways inside the note.
 
 ## 10. Known limits
 
