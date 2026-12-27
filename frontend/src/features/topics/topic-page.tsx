@@ -10,6 +10,7 @@ import { BlockedCard } from "./blocked-card";
 import { Subtopics } from "./subtopics";
 import { useTopicActions } from "./topic-actions";
 import { TopicPrerequisites } from "./topic-prerequisites";
+import { TopicResources } from "./topic-resources";
 import { TopicStatus } from "./topic-status";
 
 /** Shown inside `ExplorerFrame`. The rest of step 9 is still to come. */
@@ -72,7 +73,7 @@ export function TopicPage({
           <div className="order-2 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
             {!isLeaf(topic) && <Subtopics topic={topic} topics={topics} />}
             <p className="text-sm text-muted">
-              Notes and resources aren’t built yet.
+              Notes aren’t built yet.
             </p>
           </div>
         </div>
@@ -83,8 +84,9 @@ export function TopicPage({
             </div>
           )}
           <div className="order-3 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
-            {/* The key closes an open dialog when another topic opens. */}
+            {/* The keys close an open dialog when another topic opens. */}
             <TopicPrerequisites key={topic.id} topic={topic} topics={topics} />
+            <TopicResources key={`${topic.id} resources`} topic={topic} />
           </div>
         </div>
       </div>

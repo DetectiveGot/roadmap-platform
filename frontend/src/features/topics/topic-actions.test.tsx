@@ -81,6 +81,7 @@ beforeEach(() => {
     if (options.method === "GET") {
       if (path === "/roadmaps") return Response.json([roadmap]);
       if (path.endsWith("/topics")) return Response.json(topics);
+      if (path.endsWith("/resources")) return Response.json([]);
       if (path.endsWith("/dependencies")) return Response.json(links);
       return Response.json(roadmap);
     }

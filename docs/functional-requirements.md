@@ -226,7 +226,7 @@ Every topic, regardless of hierarchy level, has a dedicated workspace containing
 - Users can associate multiple learning resources with a topic.
 - Each resource contains a title and URL.
 - Users can create, view, edit, and delete resources.
-- Resource URLs must use HTTP or HTTPS.
+- New or changed resource URLs must use HTTPS. Resources already saved with HTTP are kept.
 
 ## 9. MVP Restrictions
 

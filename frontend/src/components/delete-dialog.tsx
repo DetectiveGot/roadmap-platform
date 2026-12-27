@@ -6,7 +6,7 @@ import { Button } from "./button";
 import { Dialog, DialogActions } from "./dialog";
 import { Notice } from "./message";
 
-/** Asks before deleting a roadmap or a topic, and says if it did not work. */
+/** Asks before deleting something, and says if it did not work. */
 export function DeleteDialog({
   title,
   kind,
@@ -18,7 +18,7 @@ export function DeleteDialog({
 }: {
   title: string;
   /** What is deleted, for the button and messages. */
-  kind: "roadmap" | "topic";
+  kind: "roadmap" | "topic" | "resource";
   busy: boolean;
   error: Error | null;
   onDelete: () => void;

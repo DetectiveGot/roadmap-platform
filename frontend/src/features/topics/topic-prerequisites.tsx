@@ -4,6 +4,7 @@ import { linkedTopics } from "@/lib/prerequisites";
 import {
   DetailsSection,
   LoadingLines,
+  SectionAction,
   textActionStyles,
 } from "./details-section";
 import { EditPrerequisitesDialog } from "./edit-prerequisites";
@@ -36,14 +37,11 @@ export function TopicPrerequisites({
         title="Prerequisites"
         action={
           links && (
-            <button
-              type="button"
-              aria-label="Edit prerequisites"
-              onClick={() => setEditing(true)}
-              className="h-11 cursor-pointer rounded-md px-2 text-sm font-semibold text-link md:h-8"
-            >
-              Edit
-            </button>
+            <SectionAction
+              label="Edit"
+              name="Edit prerequisites"
+              onPress={() => setEditing(true)}
+            />
           )
         }
       >

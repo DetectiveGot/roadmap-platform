@@ -27,6 +27,29 @@ export function DetailsSection({
   );
 }
 
+/** The small button beside a section's title. */
+export function SectionAction({
+  label,
+  name,
+  onPress,
+}: {
+  label: string;
+  /** The full name, for screen readers. */
+  name: string;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      onClick={onPress}
+      className="h-11 cursor-pointer rounded-md px-2 text-sm font-semibold text-link md:h-8"
+    >
+      {label}
+    </button>
+  );
+}
+
 export function LoadingLines({ label }: { label: string }) {
   return (
     <div className="flex flex-col gap-2.5 py-2">

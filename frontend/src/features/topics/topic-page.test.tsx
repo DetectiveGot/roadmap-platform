@@ -62,6 +62,7 @@ beforeEach(() => {
       return Response.json({ code: "INTERNAL_ERROR", message: "" }, { status: 500 });
     }
     if (url.endsWith("/topics")) return Response.json(topics);
+    if (url.endsWith("/resources")) return Response.json([]);
     if (url.endsWith("/dependencies")) return Response.json(links);
     if (url.endsWith("/availability")) {
       return Response.json({ available: false, unmet_prerequisites: unmet });
