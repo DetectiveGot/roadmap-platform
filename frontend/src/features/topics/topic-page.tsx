@@ -5,6 +5,8 @@ import { buttonStyles } from "@/components/button";
 import { ErrorMessage } from "@/components/message";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
+import { cn } from "@/lib/cn";
+import { useIsPhone } from "@/lib/phone";
 import { isLeaf } from "@/lib/topic-tree";
 import { BlockedCard } from "./blocked-card";
 import { Subtopics } from "./subtopics";
@@ -12,8 +14,9 @@ import { useTopicActions } from "./topic-actions";
 import { TopicPrerequisites } from "./topic-prerequisites";
 import { TopicResources } from "./topic-resources";
 import { TopicStatus } from "./topic-status";
+import { TopicTabs } from "./topic-tabs";
 
-/** Shown inside `ExplorerFrame`. The rest of step 9 is still to come. */
+/** Shown inside `ExplorerFrame`. */
 export function TopicPage({
   roadmapId,
   topicId,
@@ -24,6 +27,7 @@ export function TopicPage({
   const { data: roadmap } = useRoadmap(roadmapId);
   const { data: topics } = useTopics(roadmapId);
   const { deletingId } = useTopicActions();
+  const isPhone = useIsPhone();
   if (!roadmap || !topics) return null;
 
   const topic = topics.find(({ id }) => id === topicId);
@@ -70,9 +74,15 @@ export function TopicPage({
             {/* The key drops an old error when another topic opens. */}
             <TopicStatus key={topic.id} topic={topic} topics={topics} />
           </div>
-          <div className="order-2 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
+          <div
+            className={cn(
+              "order-2 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8",
+              isLeaf(topic) && "max-md:hidden",
+            )}
+          >
             {!isLeaf(topic) && <Subtopics topic={topic} topics={topics} />}
-            <p className="text-sm text-muted">
+            {/* On phones, notes will be the first tab. */}
+            <p className="text-sm text-muted max-md:hidden">
               Notes aren’t built yet.
             </p>
           </div>
@@ -83,10 +93,24 @@ export function TopicPage({
               <BlockedCard topic={topic} topics={topics} />
             </div>
           )}
-          <div className="order-3 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
-            {/* The keys close an open dialog when another topic opens. */}
-            <TopicPrerequisites key={topic.id} topic={topic} topics={topics} />
-            <TopicResources key={`${topic.id} resources`} topic={topic} />
+          <div className="order-3 @4xl:order-0">
+            {/* The key closes an open dialog when another topic opens. */}
+            <TopicTabs
+              key={topic.id}
+              asTabs={isPhone}
+              parts={[
+                {
+                  name: "Prerequisites",
+                  content: (
+                    <TopicPrerequisites topic={topic} topics={topics} inTab={isPhone} />
+                  ),
+                },
+                {
+                  name: "Resources",
+                  content: <TopicResources topic={topic} inTab={isPhone} />,
+                },
+              ]}
+            />
           </div>
         </div>
       </div>

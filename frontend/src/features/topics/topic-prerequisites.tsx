@@ -3,6 +3,7 @@ import { type Topic, useDependencies } from "@/lib/api/topics";
 import { linkedTopics } from "@/lib/prerequisites";
 import {
   DetailsSection,
+  FailedTab,
   LoadingLines,
   SectionAction,
   textActionStyles,
@@ -14,13 +15,19 @@ import { hasIcons, TopicLink } from "./topic-link";
 export function TopicPrerequisites({
   topic,
   topics,
+  inTab,
 }: {
   topic: Topic;
   topics: Topic[];
+  /** The tab already says "Prerequisites". */
+  inTab: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const { data: links, error, refetch } = useDependencies(topic.roadmap_id);
   if (error && !links) {
+    if (inTab) {
+      return <FailedTab title="Prerequisites" onRetry={() => refetch()} />;
+    }
     return (
       <DetailsSection title="Prerequisites">
         <p className="text-sm text-sub">Prerequisites didn’t load.</p>
@@ -34,7 +41,7 @@ export function TopicPrerequisites({
   return (
     <>
       <DetailsSection
-        title="Prerequisites"
+        title={inTab ? "Needed first" : "Prerequisites"}
         action={
           links && (
             <SectionAction

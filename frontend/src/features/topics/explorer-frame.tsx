@@ -10,6 +10,7 @@ import { errorMessage, isMissing, isUnconfirmed } from "@/lib/api/errors";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
+import { isPhone } from "@/lib/phone";
 import { setExplorerHidden, useExplorerHidden } from "./explorer-visibility";
 import { TopicActionsProvider, useTopicActions } from "./topic-actions";
 import { LoadingTopics, TopicExplorer } from "./topic-explorer";
@@ -304,8 +305,6 @@ function LoadingPage() {
     </div>
   );
 }
-
-const isPhone = () => window.matchMedia("(width < 48rem)").matches;
 
 /** Ctrl + B, or ⌘ + B on a Mac. Ignored while typing and on phones. */
 function useExplorerShortcut(onPress: () => void) {

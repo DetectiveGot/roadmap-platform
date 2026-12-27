@@ -11,7 +11,7 @@ export function DetailsSection({
   title: string;
   /** Shown beside the title. */
   action?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -47,6 +47,24 @@ export function SectionAction({
     >
       {label}
     </button>
+  );
+}
+
+/** Replaces the content of a phone tab that didn't load. */
+export function FailedTab({
+  title,
+  onRetry,
+}: {
+  title: string;
+  onRetry: () => void;
+}) {
+  return (
+    <DetailsSection
+      title={`${title} didn’t load`}
+      action={
+        <SectionAction label="Try again" name="Try again" onPress={onRetry} />
+      }
+    />
   );
 }
 

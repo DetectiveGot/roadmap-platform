@@ -89,7 +89,7 @@ async function openDialog(id: string) {
   if (!opened) throw new Error(`No topic ${id}`);
   render(
     <DataProvider>
-      <TopicPrerequisites topic={opened} topics={topics} />
+      <TopicPrerequisites inTab={false} topic={opened} topics={topics} />
     </DataProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Edit prerequisites" }));

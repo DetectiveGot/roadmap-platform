@@ -75,7 +75,11 @@ beforeEach(() => {
   answerChange = done;
   replace.mockClear();
   vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
     const path = new URL(url).pathname;
     if (options.method === "GET") {

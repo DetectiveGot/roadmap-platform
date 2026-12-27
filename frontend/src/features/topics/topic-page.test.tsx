@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
@@ -52,17 +59,30 @@ type Unmet = { id: string; title: string; status: LearningStatus | null };
 let unmet: Unmet[];
 /** Requests whose address ends like this fail. */
 let broken: string[];
+let resources: object[];
+/** Whether the window is as narrow as a phone, and what listens to that. */
+let phone: boolean;
+let listeners: Set<() => void>;
 
 beforeEach(() => {
   unmet = [];
   broken = [];
+  resources = [];
+  phone = false;
+  listeners = new Set();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: phone,
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
+  }));
   vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
   vi.stubGlobal("fetch", async (url: string) => {
     if (broken.some((end) => url.endsWith(end))) {
       return Response.json({ code: "INTERNAL_ERROR", message: "" }, { status: 500 });
     }
     if (url.endsWith("/topics")) return Response.json(topics);
-    if (url.endsWith("/resources")) return Response.json([]);
+    if (url.endsWith("/resources")) return Response.json(resources);
     if (url.endsWith("/dependencies")) return Response.json(links);
     if (url.endsWith("/availability")) {
       return Response.json({ available: false, unmet_prerequisites: unmet });
@@ -168,4 +188,73 @@ test("a parent lists only its own subtopics", async () => {
   expect(names).toEqual(["Algebra", "Limits", "Calculus"]);
   fireEvent.click(subtopics.getByRole("button", { name: "Add subtopic" }));
   await screen.findByRole("dialog", { name: "Add subtopic" });
+});
+
+const openTab = (name: string) =>
+  fireEvent.click(screen.getByRole("tab", { name }));
+
+test("wider screens show everything without tabs", async () => {
+  await open("Limits");
+  await part("Prerequisites");
+  await part("Resources");
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("tabpanel")).toBeNull();
+});
+
+test("phones show one tab at a time", async () => {
+  phone = true;
+  resources = [
+    {
+      id: "1",
+      topic_id: "Limits",
+      title: "Guide",
+      url: "https://example.org",
+      created_at: time,
+      updated_at: time,
+    },
+  ];
+  await open("Limits");
+  screen.getByRole("tabpanel", { name: "Prerequisites" });
+  await (await part("Needed first")).findByRole("link", { name: "Algebra" });
+  expect(screen.queryByRole("region", { name: "1 resource" })).toBeNull();
+  openTab("Resources");
+  (await part("1 resource")).getByRole("link", { name: /^Guide/ });
+  expect(screen.queryByRole("region", { name: "Needed first" })).toBeNull();
+});
+
+test("an empty resources tab offers to add the first one", async () => {
+  phone = true;
+  await open("Limits");
+  openTab("Resources");
+  await screen.findByRole("heading", { name: "No resources yet" });
+  fireEvent.click(screen.getByRole("button", { name: "Add resource" }));
+  await screen.findByRole("dialog", { name: "Add resource" });
+});
+
+test("a tab that fails to load can be tried again", async () => {
+  phone = true;
+  broken = ["/dependencies", "/resources"];
+  await open("Limits");
+  const failed = await part("Prerequisites didn’t load");
+  openTab("Resources");
+  const resourcesFailed = await part("Resources didn’t load");
+  broken = [];
+  fireEvent.click(resourcesFailed.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "No resources yet" });
+  openTab("Prerequisites");
+  fireEvent.click(failed.getByRole("button", { name: "Try again" }));
+  await part("Needed first");
+});
+
+test("turning a phone sideways keeps an open form", async () => {
+  phone = true;
+  await open("Limits");
+  openTab("Resources");
+  fireEvent.click(await screen.findByRole("button", { name: "Add resource" }));
+  fireEvent.change(await screen.findByLabelText("Title"), {
+    target: { value: "Guide" },
+  });
+  phone = false;
+  act(() => listeners.forEach((listener) => listener()));
+  expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe("Guide");
 });

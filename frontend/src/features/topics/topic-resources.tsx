@@ -1,5 +1,6 @@
 import { Ellipsis, ExternalLink } from "lucide-react";
 import { useRef, useState } from "react";
+import { Button } from "@/components/button";
 import { useConfirmation } from "@/components/confirmation";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/menu";
 import { type Resource, useResources } from "@/lib/api/resources";
@@ -7,6 +8,7 @@ import type { Topic } from "@/lib/api/topics";
 import { siteOf } from "@/lib/web-address";
 import {
   DetailsSection,
+  FailedTab,
   LoadingLines,
   SectionAction,
   textActionStyles,
@@ -26,24 +28,26 @@ type OpenDialog =
 const NO_TEXT: ResourceText = { title: "", url: "" };
 
 /** Links to pages, videos and other material for this topic. */
-export function TopicResources({ topic }: { topic: Topic }) {
+export function TopicResources({
+  topic,
+  inTab,
+}: {
+  topic: Topic;
+  /** The tab already says "Resources". */
+  inTab: boolean;
+}) {
   const { data: resources, error, refetch } = useResources(topic.id);
   const confirm = useConfirmation();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   // Kept while the user checks whether an unconfirmed resource was added.
   const [draft, setDraft] = useState<ResourceText | null>(null);
+  const add = () => setDialog({ type: "add" });
   const close = () => setDialog(null);
 
-  return (
+  const section = (title: string) => (
     <DetailsSection
-      title="Resources"
-      action={
-        <SectionAction
-          label="Add"
-          name="Add resource"
-          onPress={() => setDialog({ type: "add" })}
-        />
-      }
+      title={title}
+      action={<SectionAction label="Add" name="Add resource" onPress={add} />}
     >
       {resources ? (
         resources.length === 0 ? (
@@ -74,6 +78,22 @@ export function TopicResources({ topic }: { topic: Topic }) {
       ) : (
         <LoadingLines label="Loading…" />
       )}
+    </DetailsSection>
+  );
+
+  return (
+    <>
+      {!inTab || (!resources && !error) ? (
+        section("Resources")
+      ) : !resources ? (
+        <FailedTab title="Resources" onRetry={() => refetch()} />
+      ) : resources.length === 0 ? (
+        <NoResources onAdd={add} />
+      ) : (
+        section(
+          resources.length === 1 ? "1 resource" : `${resources.length} resources`,
+        )
+      )}
       {dialog?.type === "add" && (
         <AddResourceDialog
           topicId={topic.id}
@@ -103,7 +123,22 @@ export function TopicResources({ topic }: { topic: Topic }) {
           onClose={close}
         />
       )}
-    </DetailsSection>
+    </>
+  );
+}
+
+/** Fills the phone tab when there is nothing in it. */
+function NoResources({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="flex flex-col gap-4 pt-6 text-center">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">No resources yet</h2>
+        <p className="text-sub">Save links you want to keep with this topic.</p>
+      </div>
+      <Button className="h-12" onClick={onAdd}>
+        Add resource
+      </Button>
+    </div>
   );
 }
 

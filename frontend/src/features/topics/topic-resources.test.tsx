@@ -82,7 +82,7 @@ const open = () =>
     <DataProvider>
       <ConfirmationProvider>
         <h1 tabIndex={-1}>Limits</h1>
-        <TopicResources topic={topic} />
+        <TopicResources topic={topic} inTab={false} />
       </ConfirmationProvider>
     </DataProvider>,
   );
