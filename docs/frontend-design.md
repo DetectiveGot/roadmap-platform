@@ -298,7 +298,7 @@ Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the savi
 
 Approved on 2026-12-27 with the step 11 designs in Figma.
 
-- **Opening a level:** a small group is shown whole. A large group starts at its first topics, big enough to read. If a topic is selected, it is in the middle.
+- **Opening a level:** a small group is shown whole. A large group is too, if its cards can still be read. Otherwise it starts at its first topics, big enough to read. If a topic is selected, it is in the middle.
 - **"Fit view" in a large group** shows topics as small blocks with their status icon. Pointing at one, or reaching it with the keyboard, shows its name. It stops zooming out while the icons are still visible, so a very large group may still need dragging.
 - **Card size:** groups of up to 8 topics use the bigger cards, and larger groups use the smaller ones. Long names end in "…".
 - **Direction:** arrows run from left to right. On phones, groups of up to 8 topics run from top to bottom.

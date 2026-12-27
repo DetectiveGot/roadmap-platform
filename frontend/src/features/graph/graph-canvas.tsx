@@ -1,0 +1,299 @@
+import "@xyflow/react/dist/base.css";
+import {
+  Background,
+  type Edge,
+  Position,
+  ReactFlow,
+  useReactFlow,
+  useViewportStore,
+} from "@xyflow/react";
+import { Minus, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { Topic } from "@/lib/api/topics";
+import { cn } from "@/lib/cn";
+import { useIsPhone } from "@/lib/phone";
+import { countStatuses, descendantsOf, isLeaf } from "@/lib/topic-tree";
+import type { ArrangeInput, Arrangement } from "./arrange";
+import {
+  cardHeight,
+  cardLayout,
+  isSmallGroup,
+  MAX_ZOOM,
+  MIN_ZOOM,
+} from "./card-size";
+import type { GraphGroup } from "./graph-group";
+import { GraphProblem, LoadingGraph } from "./graph-messages";
+import { TopicCard, type TopicNode } from "./topic-card";
+import { useArrangement } from "./use-arrangement";
+import { openingView, type Screen, wholeView } from "./view";
+
+// React Flow needs the same object every time.
+const nodeTypes = { topic: TopicCard };
+
+/** On phones the bars are above the graph instead of on top of it. */
+const DESKTOP_MARGIN = { top: 88, right: 40, bottom: 80, left: 40 };
+const PHONE_MARGIN = { top: 24, right: 20, bottom: 88, left: 20 };
+
+/** One group of topics, with arrows from each topic to the ones that need it. */
+export function GraphCanvas({
+  roadmapId,
+  group,
+  topics,
+}: {
+  roadmapId: string;
+  group: GraphGroup;
+  /** Every topic in the roadmap, to count what is inside each card. */
+  topics: Topic[];
+}) {
+  const isPhone = useIsPhone();
+  const isSmall = isSmallGroup(group.topics.length);
+  const { width, stepGap } = cardLayout(isSmall);
+  const input: ArrangeInput = {
+    cards: group.topics.map((topic) => ({
+      id: topic.id,
+      width,
+      height: cardHeight(isSmall, !isLeaf(topic)),
+    })),
+    arrows: group.links.map((link) => [link.prerequisite_id, link.dependent_id]),
+    direction: isPhone && isSmall ? "down" : "right",
+    stepGap,
+  };
+  const arrangement = useArrangement(input);
+
+  if (arrangement.data) {
+    return (
+      <ArrangedGraph
+        input={input}
+        arrangement={arrangement.data}
+        isPhone={isPhone}
+        group={group}
+        topics={topics}
+      />
+    );
+  }
+  if (arrangement.isError && !arrangement.isFetching) {
+    return (
+      <GraphProblem
+        roadmapId={roadmapId}
+        selectedId={group.selected?.id}
+        onRetry={() => void arrangement.refetch()}
+      />
+    );
+  }
+  return <LoadingGraph />;
+}
+
+function ArrangedGraph({
+  input,
+  arrangement,
+  isPhone,
+  group,
+  topics,
+}: {
+  input: ArrangeInput;
+  arrangement: Arrangement;
+  isPhone: boolean;
+  group: GraphGroup;
+  topics: Topic[];
+}) {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const isSmall = isSmallGroup(group.topics.length);
+  const { direction } = input;
+  const nodes = useMemo(
+    () => toNodes(group.topics, topics, arrangement, direction),
+    [group.topics, topics, arrangement, direction],
+  );
+  const edges = useMemo(() => toEdges(group.links), [group.links]);
+  const screenOf = ({ clientWidth, clientHeight }: HTMLDivElement): Screen => ({
+    width: clientWidth,
+    height: clientHeight,
+    margin: isPhone ? PHONE_MARGIN : DESKTOP_MARGIN,
+  });
+
+  return (
+    <div
+      ref={setElement}
+      className="size-full [--xy-background-color:var(--color-bg)] [--xy-edge-stroke-width:1.5] [--xy-edge-stroke:var(--color-edge)]"
+    >
+      {/* The first view depends on the size of the screen, so wait for it. */}
+      {element && (
+        <ReactFlow
+          // A new arrangement opens from its own start.
+          key={direction}
+          aria-label="Dependency graph"
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          defaultViewport={openingView(
+            arrangement,
+            input.cards,
+            screenOf(element),
+            { isSmall, selectedId: group.selected?.id },
+          )}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          onlyRenderVisibleElements
+          // The graph is only for looking. Links are edited on the topic's page.
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          edgesReconnectable={false}
+          elementsSelectable={false}
+          deleteKeyCode={null}
+          selectionKeyCode={null}
+          disableKeyboardA11y
+          attributionPosition={isPhone ? "bottom-right" : "bottom-center"}
+        >
+          <Arrowhead />
+          <Background gap={24} size={2} color="var(--color-line)" />
+          <Controls
+            onFit={() => wholeView(arrangement, screenOf(element))}
+          />
+          <p className="absolute right-4 bottom-4 z-10 rounded-md bg-bg px-2 py-1 text-sm text-muted max-md:hidden">
+            {describeGroup(group)}
+          </p>
+        </ReactFlow>
+      )}
+    </div>
+  );
+}
+
+function toNodes(
+  members: Topic[],
+  topics: Topic[],
+  { positions }: Arrangement,
+  direction: ArrangeInput["direction"],
+): TopicNode[] {
+  const isSmall = isSmallGroup(members.length);
+  const { width } = cardLayout(isSmall);
+  return members.map((topic) => {
+    const height = cardHeight(isSmall, !isLeaf(topic));
+    const middle = { x: width / 2, y: height / 2 };
+    // Arrows start at one side of a card and end at the opposite side.
+    const [start, end] =
+      direction === "right"
+        ? [
+            { x: width, y: middle.y, position: Position.Right },
+            { x: 0, y: middle.y, position: Position.Left },
+          ]
+        : [
+            { x: middle.x, y: height, position: Position.Bottom },
+            { x: middle.x, y: 0, position: Position.Top },
+          ];
+    return {
+      id: topic.id,
+      type: "topic",
+      position: positions[topic.id],
+      width,
+      height,
+      // Known in advance, so arrows to cards outside the screen are drawn too.
+      measured: { width, height },
+      sourcePosition: start.position,
+      targetPosition: end.position,
+      handles: [
+        { type: "source", width: 0, height: 0, ...start },
+        { type: "target", width: 0, height: 0, ...end },
+      ],
+      data: {
+        topic,
+        isSmallGroup: isSmall,
+        learned: isSmall && !isLeaf(topic) ? countLearned(topics, topic) : null,
+      },
+    };
+  });
+}
+
+function countLearned(topics: Topic[], topic: Topic) {
+  const inside = descendantsOf(topics, topic.id);
+  const { completed, already_known } = countStatuses(inside);
+  return {
+    count: completed + already_known,
+    total: inside.filter(isLeaf).length,
+  };
+}
+
+const toEdges = (links: GraphGroup["links"]): Edge[] =>
+  links.map(({ prerequisite_id, dependent_id }) => ({
+    id: `${prerequisite_id}>${dependent_id}`,
+    source: prerequisite_id,
+    target: dependent_id,
+    interactionWidth: 0,
+    markerEnd: ARROWHEAD,
+  }));
+
+const ARROWHEAD = "graph-arrowhead";
+
+/** Every arrow uses this one. React Flow's own arrowhead is a thinner shape. */
+function Arrowhead() {
+  return (
+    <svg aria-hidden className="absolute size-0">
+      <marker
+        id={ARROWHEAD}
+        markerUnits="userSpaceOnUse"
+        markerWidth="9"
+        markerHeight="10"
+        refX="9"
+        refY="5"
+        orient="auto"
+      >
+        <path d="M0 0 9 5 0 10z" className="fill-edge" />
+      </marker>
+    </svg>
+  );
+}
+
+/** "3 topics, 2 dependencies" */
+export function describeGroup({ topics, links }: GraphGroup) {
+  const count = (amount: number, one: string, many: string) =>
+    `${amount === 0 ? "no" : amount} ${amount === 1 ? one : many}`;
+  return `${count(topics.length, "topic", "topics")}, ${count(links.length, "dependency", "dependencies")}`;
+}
+
+function Controls({ onFit }: { onFit: () => ReturnType<typeof wholeView> }) {
+  const { zoomIn, zoomOut, setViewport } = useReactFlow();
+  const isSmallest = useViewportStore(({ transform }) => transform[2] <= MIN_ZOOM);
+  const isLargest = useViewportStore(({ transform }) => transform[2] >= MAX_ZOOM);
+  const buttonStyles =
+    "flex h-full min-w-11 cursor-pointer items-center justify-center rounded-lg text-sm font-medium aria-disabled:cursor-default aria-disabled:text-muted";
+  return (
+    <div
+      role="group"
+      aria-label="Zoom"
+      className="absolute bottom-4 left-5 z-10 flex h-12 items-center rounded-lg border border-outline bg-panel md:left-4 md:h-11"
+    >
+      {/* Not `disabled`, because that would lose the keyboard focus. */}
+      <button
+        type="button"
+        aria-label="Zoom out"
+        aria-disabled={isSmallest}
+        className={buttonStyles}
+        onClick={() => void zoomOut(animation())}
+      >
+        <Minus aria-hidden className="size-4" />
+      </button>
+      <button
+        type="button"
+        className={cn(buttonStyles, "px-1")}
+        onClick={() => void setViewport(onFit(), animation())}
+      >
+        Fit view
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        aria-disabled={isLargest}
+        className={buttonStyles}
+        onClick={() => void zoomIn(animation())}
+      >
+        <Plus aria-hidden className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+const animation = () => ({
+  duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? 0
+    : 200,
+});

@@ -1,12 +1,12 @@
 "use client";
 
 import { PanelLeft, Plus } from "lucide-react";
-import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button, buttonStyles } from "@/components/button";
-import { ErrorMessage, Notice } from "@/components/message";
+import { Button } from "@/components/button";
+import { OutdatedNotice, RoadmapErrorPage } from "@/components/roadmap-error";
 import { Sheet } from "@/components/sheet";
-import { errorMessage, isMissing, isUnconfirmed } from "@/lib/api/errors";
+import { ViewSwitch } from "@/components/view-switch";
+import { isMissing } from "@/lib/api/errors";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
@@ -53,31 +53,15 @@ export function ExplorerFrame({
   const error = failed[0]?.error;
   const retry = () => failed.forEach((query) => void query.refetch());
 
-  // This also replaces old data: the roadmap is certainly gone.
-  if (failed.some((query) => isMissing(query.error))) {
+  // A roadmap that is certainly gone also replaces the old data.
+  const missing = failed.find((query) => isMissing(query.error));
+  if (missing || (error && !loaded)) {
     return (
-      <MessagePage topBar={topBar}>
-        <ErrorMessage
-          title="This page isn’t available"
-          description="It may have been deleted, or it belongs to another account."
-        >
-          <Link href="/" className={buttonStyles()}>
-            Go to my roadmaps
-          </Link>
-        </ErrorMessage>
-      </MessagePage>
-    );
-  }
-  if (error && !loaded) {
-    return (
-      <MessagePage topBar={topBar}>
-        <ErrorMessage
-          title="This roadmap didn’t load"
-          description={errorMessage(error)}
-        >
-          <Button onClick={retry}>Try again</Button>
-        </ErrorMessage>
-      </MessagePage>
+      <RoadmapErrorPage
+        topBar={topBar}
+        error={missing?.error ?? error}
+        onRetry={retry}
+      />
     );
   }
 
@@ -163,32 +147,22 @@ export function ExplorerFrame({
               <div className="h-4 w-33 rounded-md bg-raised" />
             )}
           </div>
-          <ViewSwitch roadmapId={roadmapId} selectedId={selectedId} />
+          <ViewSwitch
+            current="explorer"
+            roadmapId={roadmapId}
+            selectedId={selectedId}
+          />
         </div>
 
         {/* Always present, because screen readers only announce changes inside it. */}
         <div role="status" className="contents">
           {loaded && error && (
             <div className="px-3.5 pb-3 md:px-4">
-              <Notice
-                role="none"
-                title="This roadmap may be out of date"
-                description={
-                  isUnconfirmed(error)
-                    ? "Check your connection, then try again."
-                    : errorMessage(error)
-                }
-                className="items-center border border-outline bg-panel"
-              >
-                <Button
-                  variant="secondary"
-                  className="h-11 md:h-10"
-                  disabled={failed.some(({ isFetching }) => isFetching)}
-                  onClick={retry}
-                >
-                  Try again
-                </Button>
-              </Notice>
+              <OutdatedNotice
+                error={error}
+                isRetrying={failed.some(({ isFetching }) => isFetching)}
+                onRetry={retry}
+              />
             </div>
           )}
         </div>
@@ -247,51 +221,6 @@ function AddTopicButton({
       {icon && <Plus aria-hidden className="size-3.5" />}
       Add topic
     </button>
-  );
-}
-
-function MessagePage({
-  topBar,
-  children,
-}: {
-  topBar: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      {topBar}
-      <main className="mx-auto max-w-4xl px-4 py-5 sm:py-10">{children}</main>
-    </>
-  );
-}
-
-function ViewSwitch({
-  roadmapId,
-  selectedId,
-}: {
-  roadmapId: string;
-  selectedId: string | undefined;
-}) {
-  const itemStyles =
-    "flex h-9 items-center rounded-md px-3.5 text-sm md:h-8 md:px-4";
-  return (
-    <nav
-      aria-label="View"
-      className="flex shrink-0 gap-1 rounded-lg border border-outline bg-panel p-1"
-    >
-      <span
-        aria-current="true"
-        className={cn(itemStyles, "bg-raised font-semibold")}
-      >
-        Explorer
-      </span>
-      <Link
-        href={`/roadmaps/${roadmapId}/graph${selectedId ? `?topic=${selectedId}` : ""}`}
-        className={cn(itemStyles, "font-medium text-sub")}
-      >
-        Graph
-      </Link>
-    </nav>
   );
 }
 
