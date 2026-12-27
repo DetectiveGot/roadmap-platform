@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { cardDetail } from "./card-size";
-import { openingView, wholeView } from "./view";
+import { openingView, viewShowing, wholeView } from "./view";
 
 const margin = { top: 100, right: 50, bottom: 100, left: 50 };
 /** With 1000 × 600 between the controls. */
@@ -73,4 +73,15 @@ test("cards show less when zoomed out, and big cards keep their name longer", ()
   ]);
   expect(cardDetail(0.5, true)).toBe("name");
   expect(cardDetail(0.3, true)).toBe("icon");
+});
+
+test("a card outside the screen is moved just inside it", () => {
+  const show = (x: number, y: number, width = 200) =>
+    viewShowing({ x: 0, y: 0, zoom: 1 }, { x, y, width, height: 100 }, screen);
+  // Already visible, so nothing moves.
+  expect(show(300, 300)).toEqual({ x: 0, y: 0, zoom: 1 });
+  expect(show(1000, 300)).toEqual({ x: -150, y: 0, zoom: 1 });
+  expect(show(-500, 0)).toEqual({ x: 550, y: 100, zoom: 1 });
+  // Wider than the screen, so its start is what counts.
+  expect(show(300, 300, 5000).x).toBe(-250);
 });

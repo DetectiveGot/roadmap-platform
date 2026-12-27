@@ -13,6 +13,7 @@ import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { cardDetail } from "./card-size";
+import type { Mark } from "./graph-group";
 
 export type TopicCardData = {
   topic: Topic;
@@ -20,6 +21,7 @@ export type TopicCardData = {
   isSmallGroup: boolean;
   /** Counts the topics inside it. Only for big cards with subtopics. */
   learned: { count: number; total: number } | null;
+  mark?: Mark;
 };
 
 export type TopicNode = Node<TopicCardData, "topic">;
@@ -48,26 +50,41 @@ const handleStyle = {
 } as const;
 
 function CardContent(data: TopicCardData) {
-  const { topic, isSmallGroup } = data;
+  const { isSmallGroup, mark } = data;
   // Only draws again when the answer changes, not on every step of zooming.
   const detail = useViewportStore(({ transform }) =>
     cardDetail(transform[2], isSmallGroup),
   );
-  if (detail === "icon") return <IconCard topic={topic} />;
+  if (detail === "icon") return <IconCard {...data} />;
   if (detail === "name") return <NameCard {...data} />;
-  return isSmallGroup ? <BigCard {...data} /> : <SmallCard topic={topic} />;
+  return (
+    <>
+      {mark && mark !== "selected" && (
+        <p className="absolute bottom-full left-0.5 mb-1.5 text-xs font-semibold">
+          {mark === "prerequisite" ? "Prerequisite" : "Needed for"}
+        </p>
+      )}
+      {isSmallGroup ? <BigCard {...data} /> : <SmallCard {...data} />}
+    </>
+  );
 }
 
 const cardStyles =
-  "flex size-full rounded-lg border border-outline bg-panel";
+  "flex size-full cursor-pointer rounded-lg border border-outline bg-panel";
+const linkedStyles = "border-(length:--graph-line) border-fg";
+const markStyles: Record<Mark, string> = {
+  selected: "border-(length:--graph-line-selected) border-fg bg-raised",
+  prerequisite: linkedStyles,
+  neededFor: linkedStyles,
+};
 /** Text at the top left. Zoomed out, there is only one thing, in the middle. */
 const textCardStyles = cn(cardStyles, "flex-col gap-1 px-3.5 py-3");
 
-function BigCard({ topic, learned }: TopicCardData) {
+function BigCard({ topic, learned, mark }: TopicCardData) {
   const { title, available, progress } = topic;
   if (!learned) {
     return (
-      <div className={textCardStyles}>
+      <div className={cn(textCardStyles, mark && markStyles[mark])}>
         <div className="flex text-card">
           <Title>{title}</Title>
         </div>
@@ -79,7 +96,14 @@ function BigCard({ topic, learned }: TopicCardData) {
     );
   }
   return (
-    <div className={cn(textCardStyles, "px-4 py-3.5", available && "bg-raised")}>
+    <div
+      className={cn(
+        textCardStyles,
+        "px-4 py-3.5",
+        available && "bg-raised",
+        mark && markStyles[mark],
+      )}
+    >
       <div className="flex items-center gap-2">
         <Title className={cn(!available && "text-sub")}>{title}</Title>
         <span className={cn("text-sm font-medium", !available && "text-muted")}>
@@ -96,9 +120,9 @@ function BigCard({ topic, learned }: TopicCardData) {
   );
 }
 
-function SmallCard({ topic }: { topic: Topic }) {
+function SmallCard({ topic, mark }: TopicCardData) {
   return (
-    <div className={textCardStyles}>
+    <div className={cn(textCardStyles, mark && markStyles[mark])}>
       <div className="flex items-center gap-2 text-card">
         <Title>{topic.title}</Title>
         <BlockedIcon topic={topic} className="size-3.25" />
@@ -111,9 +135,15 @@ function SmallCard({ topic }: { topic: Topic }) {
 }
 
 /** Drawn large, because this is only used while everything looks smaller. */
-function NameCard({ topic, isSmallGroup }: TopicCardData) {
+function NameCard({ topic, isSmallGroup, mark }: TopicCardData) {
   return (
-    <div className={cn(cardStyles, "items-center gap-2 px-3")}>
+    <div
+      className={cn(
+        cardStyles,
+        "items-center gap-2 px-3",
+        mark && markStyles[mark],
+      )}
+    >
       <StatusOrProgressIcon topic={topic} className="size-6" />
       <Title className={isSmallGroup ? "text-2xl" : "text-lg"}>
         {topic.title}
@@ -124,7 +154,7 @@ function NameCard({ topic, isSmallGroup }: TopicCardData) {
 }
 
 /** Pointing at it shows the name at its normal size. */
-function IconCard({ topic }: { topic: Topic }) {
+function IconCard({ topic, mark }: TopicCardData) {
   const [isPointedAt, setPointedAt] = useState(false);
   const state = `${describeProgress(topic)}${topic.available ? "" : " · Blocked"}`;
   return (
@@ -134,7 +164,10 @@ function IconCard({ topic }: { topic: Topic }) {
       className={cn(
         cardStyles,
         "pointer-events-auto items-center justify-center",
-        isPointedAt && "outline-6 outline-fg",
+        mark && markStyles[mark],
+        // Drawn thicker, because everything looks a lot smaller here.
+        mark && "outline-3 outline-fg",
+        (isPointedAt || mark === "selected") && "outline-6 outline-fg",
       )}
     >
       <StatusOrProgressIcon topic={topic} className="size-14" />
@@ -167,7 +200,8 @@ function Title({
   );
 }
 
-const describeProgress = ({ status, progress }: Topic) =>
+/** Its status, or how much is learned if it has subtopics. */
+export const describeProgress = ({ status, progress }: Topic) =>
   status ? STATUS_LABELS[status] : `${formatPercent(progress)} learned`;
 
 function Status({ topic }: { topic: Topic }) {

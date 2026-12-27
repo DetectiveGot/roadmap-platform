@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Topic } from "@/lib/api/topics";
@@ -45,6 +46,8 @@ let topics: Topic[];
 let links: ReturnType<typeof link>[];
 let failing: string | null;
 let canArrange: boolean;
+let isPhone: boolean;
+let requests: string[];
 
 /** Arranges at once, because the test browser has no background workers. */
 class TestWorker {
@@ -69,8 +72,19 @@ beforeEach(() => {
   links = [link("Maths", "Models")];
   failing = null;
   canArrange = true;
+  isPhone = false;
+  requests = [];
+  // Next.js follows these two, so the test page has to as well.
+  for (const name of ["pushState", "replaceState"] as const) {
+    const change = window.history[name].bind(window.history);
+    vi.spyOn(window.history, name).mockImplementation((...step) => {
+      change(...step);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  }
   vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
   vi.stubGlobal("fetch", async (url: string) => {
+    requests.push(url);
     if (failing && url.endsWith(failing)) {
       return Response.json({ code: "NOT_FOUND", message: "" }, { status: 404 });
     }
@@ -84,7 +98,7 @@ beforeEach(() => {
   });
   // A desktop where the user asked for less motion, so nothing is animated.
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduced-motion"),
+    matches: query.includes("reduced-motion") || isPhone,
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -131,16 +145,39 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function open(address: { topic?: string; group?: string } = {}) {
+function Page() {
+  const search = new URLSearchParams(
+    useSyncExternalStore(
+      (onChange) => {
+        window.addEventListener("popstate", onChange);
+        return () => window.removeEventListener("popstate", onChange);
+      },
+      () => window.location.search,
+    ),
+  );
+  return (
+    <GraphFrame
+      roadmapId="r"
+      address={{
+        topic: search.get("topic"),
+        group: search.get("group"),
+        details: search.get("details"),
+      }}
+      topBar={null}
+      accountMenu={null}
+      addTopicButton={<button>Add topic</button>}
+      renderStatusMenu={({ status }) => <button>Status: {status}</button>}
+      renderBlockedCard={({ title }) => <p>What {title} needs</p>}
+    />
+  );
+}
+
+function open(address: Record<string, string> = {}) {
+  const search = new URLSearchParams(address).toString();
+  window.history.replaceState(null, "", `/roadmaps/r/graph?${search}`);
   render(
     <DataProvider>
-      <GraphFrame
-        roadmapId="r"
-        address={{ topic: null, group: null, ...address }}
-        topBar={null}
-        accountMenu={null}
-        addTopicButton={<button>Add topic</button>}
-      />
+      <Page />
     </DataProvider>,
   );
 }
@@ -212,4 +249,108 @@ test("zooming out shows icons with the name for screen readers", async () => {
     expect(screen.getByText("Models · Not started · Blocked")).toBeDefined();
   });
   expect(zoomOut.getAttribute("aria-disabled")).toBe("true");
+});
+
+const card = async (title: string) =>
+  within(await graph()).findByText(title, { selector: "p" });
+const arrowheads = () =>
+  [...document.querySelectorAll(".react-flow__edge-path")].map((arrow) =>
+    arrow.getAttribute("marker-end"),
+  );
+
+test("selecting a topic opens its details and marks what it is linked to", async () => {
+  topics.push(topic("Graphs", { parent_id: "Maths" }));
+  links.push(link("Limits", "Vectors"), link("Vectors", "Graphs"));
+  open({ group: "Maths" });
+  const steps = window.history.length;
+  fireEvent.click(await card("Vectors"));
+
+  const details = within(
+    await screen.findByRole("complementary", { name: "Topic details" }),
+  );
+  expect(details.getByRole("heading", { name: "Vectors" })).toBeDefined();
+  expect(details.getByText("Status: not_started")).toBeDefined();
+  expect(details.getByText("Available")).toBeDefined();
+  const list = (name: string) =>
+    within(details.getByRole("region", { name })).getByRole("listitem")
+      .textContent;
+  expect(list("Prerequisites")).toBe("LimitsCompleted");
+  expect(list("Needed for")).toBe("GraphsNot started");
+  expect(
+    details.getByRole("link", { name: "Open topic" }).getAttribute("href"),
+  ).toBe("/roadmaps/r/topics/Vectors");
+  expect(details.queryByText("Open subtopics")).toBeNull();
+
+  const canvas = within(await graph());
+  expect(canvas.getByText("Prerequisite")).toBeDefined();
+  expect(canvas.getByText("Needed for")).toBeDefined();
+  expect(arrowheads()).toEqual([
+    "url('#graph-arrowhead-marked')",
+    "url('#graph-arrowhead-marked')",
+  ]);
+  // Back must not replay every click.
+  expect(window.location.search).toBe("?topic=Vectors");
+  expect(window.history.length).toBe(steps);
+
+  fireEvent.click(details.getByRole("button", { name: "Close details" }));
+  expect(window.location.search).toBe("?group=Maths");
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(canvas.queryByText("Prerequisite")).toBeNull();
+});
+
+test("the details of a blocked topic say what it needs", async () => {
+  open({ topic: "Models" });
+  expect(await screen.findByText("What Models needs")).toBeDefined();
+  expect(screen.queryByText("Open subtopics")).toBeNull();
+});
+
+test("a topic with subtopics shows its progress and opens them", async () => {
+  open({ topic: "Maths" });
+  const details = within(await screen.findByRole("complementary"));
+  expect(details.getByText("50% learned")).toBeDefined();
+  expect(details.queryByText(/^Status/)).toBeNull();
+  expect(
+    details.getByRole("link", { name: "Open subtopics" }).getAttribute("href"),
+  ).toBe("/roadmaps/r/graph?group=Maths");
+});
+
+test("on phones, Back closes the details and the topic stays marked", async () => {
+  isPhone = true;
+  open({ topic: "Models" });
+  // Coming from Explorer only marks the topic.
+  expect(await card("Prerequisite")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.click(await card("Maths"));
+  const details = await screen.findByRole("dialog", { name: "Maths" });
+  expect(window.location.search).toBe("?topic=Maths&details=open");
+  fireEvent.click(within(details).getByRole("button", { name: "Back to graph" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.search).toBe("?topic=Maths");
+  expect(await card("Needed for")).toBeDefined();
+});
+
+test("details opened from an address close without leaving the page", async () => {
+  isPhone = true;
+  open({ topic: "Maths", details: "open" });
+  fireEvent.click(await screen.findByRole("button", { name: "Back to graph" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.search).toBe("?topic=Maths");
+});
+
+test("reloads once when a link names a topic that is gone, then says so", async () => {
+  links.push(link("deleted", "Models"));
+  open();
+  expect(
+    await screen.findByText("This roadmap may be out of date"),
+  ).toBeDefined();
+  const loads = requests.filter((url) => url.endsWith("/dependencies"));
+  expect(loads).toHaveLength(2);
+  // The graph still works without that link.
+  expect(await card("Models")).toBeDefined();
+  links.pop();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => {
+    expect(screen.queryByText("This roadmap may be out of date")).toBeNull();
+  });
 });

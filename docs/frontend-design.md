@@ -34,7 +34,7 @@ This document covers the choices that are expensive to change later: addresses, 
 - Opening a page or another graph level adds a step, so Back returns to it.
 - Selecting a node in the graph replaces the current step, so Back does not replay every click.
 - The Explorer / Graph switch keeps the selected topic. With nothing selected, Explorer opens the overview.
-- On phones, the details cover the graph, so opening them adds a step and Back closes them.
+- On phones, the details cover the graph, so opening them adds a step and Back closes them. That step adds `&details=open` to the address. Without it, the topic is only marked.
 
 ## 2. Page layout
 
@@ -303,6 +303,8 @@ Approved on 2026-12-27 with the step 11 designs in Figma.
 - **Card size:** groups of up to 8 topics use the bigger cards, and larger groups use the smaller ones. Long names end in "…".
 - **Direction:** arrows run from left to right. On phones, groups of up to 8 topics run from top to bottom.
 - **The details** use the same "Blocked" card as the topic page. A topic with subtopics also has an "Open subtopics" button there.
+- **A topic that is not blocked** says "Available" in its details, because FR-24 asks for the availability of every topic.
+- **When the details open on desktop**, a small group moves along to stay in the middle. A large group only moves if the details would cover the selected topic.
 - **The words are "Prerequisites" and "Needed for"**, the same as on the topic page.
 - **On phones**, switching from Explorer to Graph shows the graph with the topic marked. Tapping a topic opens its details. After closing them the topic stays marked, so its arrows can be seen.
 - **Keyboard:** Tab enters the graph, arrow keys move between topics, and Enter opens the details.

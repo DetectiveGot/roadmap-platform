@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Dependency, Topic } from "@/lib/api/topics";
-import { findGroup } from "./graph-group";
+import { findGroup, markTopics } from "./graph-group";
 
 const time = "2020-01-05T00:00:00Z";
 const topic = (id: string, parent_id: string | null, isParent = false): Topic => ({
@@ -93,4 +93,16 @@ test("leaves out links to deleted topics and to other groups", () => {
   const broken = [...links, link("gone", "ml"), link("vectors", "regression")];
   const group = findGroup(topics, broken, { topic: null, group: "ml" });
   expect(group?.links).toHaveLength(2);
+});
+
+test("marks the topics linked to the selected one", () => {
+  const select = (id: string) =>
+    findGroup(topics, links, { topic: id, group: null });
+  expect([...markTopics(select("regression")!)]).toEqual([
+    ["regression", "selected"],
+    ["supervised", "prerequisite"],
+    ["evaluation", "neededFor"],
+  ]);
+  const nothingSelected = findGroup(topics, links, { topic: null, group: "ml" });
+  expect(markTopics(nothingSelected!).size).toBe(0);
 });

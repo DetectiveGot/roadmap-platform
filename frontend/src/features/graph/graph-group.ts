@@ -11,6 +11,21 @@ export type GraphGroup = {
   selected: Topic | null;
 };
 
+/** Why a card stands out: it is selected, or linked to the selected topic. */
+export type Mark = "selected" | "prerequisite" | "neededFor";
+
+/** The cards that stand out, by topic. Empty while nothing is selected. */
+export function markTopics({ links, selected }: GraphGroup) {
+  const marks = new Map<string, Mark>();
+  if (!selected) return marks;
+  marks.set(selected.id, "selected");
+  for (const { prerequisite_id, dependent_id } of links) {
+    if (dependent_id === selected.id) marks.set(prerequisite_id, "prerequisite");
+    if (prerequisite_id === selected.id) marks.set(dependent_id, "neededFor");
+  }
+  return marks;
+}
+
 /**
  * The group for an address: `?topic=` is a selected topic, `?group=` is the topic
  * whose subtopics to show, and neither is the top level. Returns `null` when the

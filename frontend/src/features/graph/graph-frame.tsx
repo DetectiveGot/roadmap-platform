@@ -7,12 +7,20 @@ import { OutdatedNotice, RoadmapErrorPage } from "@/components/roadmap-error";
 import { ViewSwitch } from "@/components/view-switch";
 import { isMissing } from "@/lib/api/errors";
 import { useRoadmap } from "@/lib/api/roadmaps";
-import { useDependencies, useTopics } from "@/lib/api/topics";
+import {
+  type LearningStatus,
+  type Topic,
+  useDependencies,
+  useTopics,
+} from "@/lib/api/topics";
 import { useIsPhone } from "@/lib/phone";
-import { ancestorsOf } from "@/lib/topic-tree";
+import { ancestorsOf, isLeaf } from "@/lib/topic-tree";
 import { GraphCanvas } from "./graph-canvas";
 import { findGroup } from "./graph-group";
 import { EmptyGraph, LoadingGraph, MissingTopic } from "./graph-messages";
+import { DetailsPanel, DetailsScreen } from "./topic-details";
+import { useMismatch } from "./use-mismatch";
+import { type GraphAddress, useSelection } from "./use-selection";
 
 /** The whole graph page. The graph fills the screen, with the bars on top. */
 export function GraphFrame({
@@ -21,16 +29,21 @@ export function GraphFrame({
   topBar,
   accountMenu,
   addTopicButton,
+  renderStatusMenu,
+  renderBlockedCard,
 }: {
   roadmapId: string;
-  /** `?topic=` and `?group=`. */
-  address: { topic: string | null; group: string | null };
+  /** What comes after "?" in the address. */
+  address: GraphAddress;
   topBar: ReactNode;
   // Accounts and topics are other features, so the page puts these in.
   accountMenu: ReactNode;
   addTopicButton: ReactNode;
+  renderStatusMenu: (topic: Topic & { status: LearningStatus }) => ReactNode;
+  renderBlockedCard: (topic: Topic, topics: Topic[]) => ReactNode;
 }) {
   const isPhone = useIsPhone();
+  const { select, close } = useSelection(roadmapId, isPhone);
   const roadmap = useRoadmap(roadmapId);
   const topics = useTopics(roadmapId);
   const links = useDependencies(roadmapId);
@@ -45,10 +58,15 @@ export function GraphFrame({
     [topics.data, links.data, topic, level],
   );
 
+  const mismatched = useMismatch(topics.data, links.data, () =>
+    Promise.all([topics.refetch(), links.refetch()]),
+  );
+
   const failed = [roadmap, topics, links].filter(({ error }) => error);
   const loaded = roadmap.data && topics.data && links.data;
   const error = failed[0]?.error;
-  const retry = () => failed.forEach((query) => void query.refetch());
+  const outdated = mismatched ? [topics, links] : failed;
+  const retry = () => outdated.forEach((query) => void query.refetch());
 
   // A roadmap that is certainly gone also replaces the old data.
   const missing = failed.find((query) => isMissing(query.error));
@@ -83,6 +101,7 @@ export function GraphFrame({
         roadmapId={roadmapId}
         group={group}
         topics={topics.data ?? []}
+        onSelect={select}
       />
     );
   }
@@ -90,8 +109,31 @@ export function GraphFrame({
   const parents = group?.parent
     ? [...ancestorsOf(topics.data ?? [], group.parent.id), group.parent]
     : [];
-  return (
-    <div className="relative flex h-dvh flex-col">
+
+  function details() {
+    const topic = group?.selected;
+    if (!topic || !topics.data || !links.data) return null;
+    // After closing them on a phone, the topic stays marked in the graph.
+    if (isPhone && address.details !== "open") return null;
+    const Details = isPhone ? DetailsScreen : DetailsPanel;
+    return (
+      <Details
+        // Each topic starts at the top, without the last one's messages.
+        key={topic.id}
+        topic={topic}
+        topics={topics.data}
+        links={links.data}
+        statusMenu={isLeaf(topic) ? renderStatusMenu(topic) : null}
+        blockedCard={
+          topic.available ? null : renderBlockedCard(topic, topics.data)
+        }
+        onClose={() => close(topic.id, topic.parent_id)}
+      />
+    );
+  }
+
+  const page = (
+    <div className="relative flex h-dvh min-w-0 flex-1 flex-col">
       {isPhone ? (
         <>
           {topBar}
@@ -113,11 +155,11 @@ export function GraphFrame({
       )}
       {/* Always present, because screen readers only announce changes inside it. */}
       <div role="status" className="contents">
-        {loaded && error && (
+        {loaded && (error || mismatched) && (
           <div className="absolute inset-x-4 top-32 z-10 mx-auto max-w-130 md:top-20">
             <OutdatedNotice
               error={error}
-              isRetrying={failed.some(({ isFetching }) => isFetching)}
+              isRetrying={outdated.some(({ isFetching }) => isFetching)}
               onRetry={retry}
             />
           </div>
@@ -129,6 +171,12 @@ export function GraphFrame({
         </h1>
         {content()}
       </main>
+    </div>
+  );
+  return (
+    <div className="flex h-dvh">
+      {page}
+      {details()}
     </div>
   );
 }

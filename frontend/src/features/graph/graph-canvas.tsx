@@ -8,7 +8,7 @@ import {
   useViewportStore,
 } from "@xyflow/react";
 import { Minus, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { useIsPhone } from "@/lib/phone";
@@ -21,11 +21,11 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
 } from "./card-size";
-import type { GraphGroup } from "./graph-group";
+import { type GraphGroup, markTopics } from "./graph-group";
 import { GraphProblem, LoadingGraph } from "./graph-messages";
 import { TopicCard, type TopicNode } from "./topic-card";
 import { useArrangement } from "./use-arrangement";
-import { openingView, type Screen, wholeView } from "./view";
+import { openingView, type Screen, viewShowing, wholeView } from "./view";
 
 // React Flow needs the same object every time.
 const nodeTypes = { topic: TopicCard };
@@ -39,11 +39,13 @@ export function GraphCanvas({
   roadmapId,
   group,
   topics,
+  onSelect,
 }: {
   roadmapId: string;
   group: GraphGroup;
   /** Every topic in the roadmap, to count what is inside each card. */
   topics: Topic[];
+  onSelect: (topicId: string) => void;
 }) {
   const isPhone = useIsPhone();
   const isSmall = isSmallGroup(group.topics.length);
@@ -68,6 +70,7 @@ export function GraphCanvas({
         isPhone={isPhone}
         group={group}
         topics={topics}
+        onSelect={onSelect}
       />
     );
   }
@@ -89,12 +92,14 @@ function ArrangedGraph({
   isPhone,
   group,
   topics,
+  onSelect,
 }: {
   input: ArrangeInput;
   arrangement: Arrangement;
   isPhone: boolean;
   group: GraphGroup;
   topics: Topic[];
+  onSelect: (topicId: string) => void;
 }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const isSmall = isSmallGroup(group.topics.length);
@@ -104,6 +109,11 @@ function ArrangedGraph({
     [group.topics, topics, arrangement, direction],
   );
   const edges = useMemo(() => toEdges(group.links), [group.links]);
+  const marked = useMemo(
+    () => markSelection(nodes, edges, group),
+    [nodes, edges, group],
+  );
+  const selectedId = group.selected?.id;
   const screenOf = ({ clientWidth, clientHeight }: HTMLDivElement): Screen => ({
     width: clientWidth,
     height: clientHeight,
@@ -113,7 +123,7 @@ function ArrangedGraph({
   return (
     <div
       ref={setElement}
-      className="size-full [--xy-background-color:var(--color-bg)] [--xy-edge-stroke-width:1.5] [--xy-edge-stroke:var(--color-edge)]"
+      className="size-full [--xy-background-color:var(--color-bg)] [--xy-edge-stroke-width:var(--graph-line)] [--xy-edge-stroke:var(--color-edge)]"
     >
       {/* The first view depends on the size of the screen, so wait for it. */}
       {element && (
@@ -121,14 +131,15 @@ function ArrangedGraph({
           // A new arrangement opens from its own start.
           key={direction}
           aria-label="Dependency graph"
-          nodes={nodes}
-          edges={edges}
+          nodes={marked.nodes}
+          edges={marked.edges}
+          onNodeClick={(_event, { id }) => onSelect(id)}
           nodeTypes={nodeTypes}
           defaultViewport={openingView(
             arrangement,
             input.cards,
             screenOf(element),
-            { isSmall, selectedId: group.selected?.id },
+            { isSmall, selectedId },
           )}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
@@ -145,7 +156,17 @@ function ArrangedGraph({
           disableKeyboardA11y
           attributionPosition={isPhone ? "bottom-right" : "bottom-center"}
         >
-          <Arrowhead />
+          <Arrowhead id={ARROWHEAD} className="fill-edge" />
+          <Arrowhead id={MARKED_ARROWHEAD} className="fill-fg" />
+          <KeepInView
+            selectedId={selectedId}
+            keepMiddle={isSmall}
+            getCard={(id) => {
+              const size = input.cards.find((card) => card.id === id);
+              return size && { ...size, ...arrangement.positions[id] };
+            }}
+            getScreen={() => screenOf(element)}
+          />
           <Background gap={24} size={2} color="var(--color-line)" />
           <Controls
             onFit={() => wholeView(arrangement, screenOf(element))}
@@ -222,14 +243,75 @@ const toEdges = (links: GraphGroup["links"]): Edge[] =>
     markerEnd: ARROWHEAD,
   }));
 
-const ARROWHEAD = "graph-arrowhead";
+/** Other cards and arrows stay the same objects, so they are not drawn again. */
+function markSelection(nodes: TopicNode[], edges: Edge[], group: GraphGroup) {
+  const marks = markTopics(group);
+  const id = group.selected?.id;
+  if (id === undefined) return { nodes, edges };
+  const isLinked = ({ source, target }: Edge) => source === id || target === id;
+  return {
+    nodes: nodes.map((node) => {
+      const mark = marks.get(node.id);
+      return mark ? { ...node, data: { ...node.data, mark } } : node;
+    }),
+    edges: [
+      ...edges.filter((edge) => !isLinked(edge)),
+      // Last, so they are on top of the others.
+      ...edges.filter(isLinked).map((edge) => ({
+        ...edge,
+        markerEnd: MARKED_ARROWHEAD,
+        className:
+          "[--xy-edge-stroke-width:var(--graph-line-selected)] [--xy-edge-stroke:var(--color-fg)]",
+      })),
+    ],
+  };
+}
 
-/** Every arrow uses this one. React Flow's own arrowhead is a thinner shape. */
-function Arrowhead() {
+/** Keeps the selected card on the screen when the details take up space. */
+function KeepInView({
+  selectedId,
+  keepMiddle,
+  getCard,
+  getScreen,
+}: {
+  selectedId: string | undefined;
+  /** Moves a small group along, so that it stays in the middle. */
+  keepMiddle: boolean;
+  getCard: (
+    id: string,
+  ) => { x: number; y: number; width: number; height: number } | undefined;
+  getScreen: () => Screen;
+}) {
+  const { getViewport, setViewport } = useReactFlow();
+  const lastWidth = useRef<number | null>(null);
+  const keepInView = useEffectEvent((id: string | undefined) => {
+    const screen = getScreen();
+    const change = screen.width - (lastWidth.current ?? screen.width);
+    const isFirst = lastWidth.current === null;
+    lastWidth.current = screen.width;
+    // The first view already shows it.
+    if (isFirst) return;
+    const before = getViewport();
+    const moved = keepMiddle ? { ...before, x: before.x + change / 2 } : before;
+    const card = id === undefined ? undefined : getCard(id);
+    const after = card ? viewShowing(moved, card, screen) : moved;
+    if (after.x !== before.x || after.y !== before.y) {
+      void setViewport(after, animation());
+    }
+  });
+  useLayoutEffect(() => keepInView(selectedId), [selectedId]);
+  return null;
+}
+
+const ARROWHEAD = "graph-arrowhead";
+const MARKED_ARROWHEAD = "graph-arrowhead-marked";
+
+/** React Flow's own arrowhead is a thinner shape. */
+function Arrowhead({ id, className }: { id: string; className: string }) {
   return (
     <svg aria-hidden className="absolute size-0">
       <marker
-        id={ARROWHEAD}
+        id={id}
         markerUnits="userSpaceOnUse"
         markerWidth="9"
         markerHeight="10"
@@ -237,7 +319,7 @@ function Arrowhead() {
         refY="5"
         orient="auto"
       >
-        <path d="M0 0 9 5 0 10z" className="fill-edge" />
+        <path d="M0 0 9 5 0 10z" className={className} />
       </marker>
     </svg>
   );

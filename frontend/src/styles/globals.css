@@ -63,6 +63,10 @@
   --text-card--line-height: 1.375rem;
   --text-card-sm: 0.8125rem;
   --text-card-sm--line-height: 1.125rem;
+  /* Lines in the graph: arrows, and around the topics linked to the selected one. */
+  --graph-line: 1.5px;
+  /* The selected topic, and the arrows to and from it. */
+  --graph-line-selected: 2.5px;
 
   --radius-*: initial;
   --radius-sm: 0.25rem;

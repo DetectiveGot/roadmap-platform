@@ -29,7 +29,7 @@ export function MenuContent({
   return (
     <>
       <DropdownMenu.Portal>
-        <div className="fixed inset-0 bg-bg/75 sm:hidden" />
+        <div className="fixed inset-0 z-20 bg-bg/75 sm:hidden" />
       </DropdownMenu.Portal>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -39,7 +39,8 @@ export function MenuContent({
           collisionPadding={8}
           onCloseAutoFocus={onClosed}
           className={cn(
-            "flex max-h-[85dvh] w-screen flex-col gap-0.5 overflow-y-auto rounded-t-xl border-line bg-panel px-2 pt-3 pb-7 sm:w-80 sm:rounded-xl sm:border sm:p-2",
+            // Like dialogs, because a menu can open on top of one.
+            "z-20 flex max-h-[85dvh] w-screen flex-col gap-0.5 overflow-y-auto rounded-t-xl border-line bg-panel px-2 pt-3 pb-7 sm:w-80 sm:rounded-xl sm:border sm:p-2",
             className,
           )}
         >

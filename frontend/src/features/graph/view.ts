@@ -34,6 +34,26 @@ export function wholeView(graph: Arrangement, screen: Screen): View {
   };
 }
 
+/** Moves the graph just enough to bring a card between the controls. */
+export function viewShowing(
+  view: View,
+  card: { x: number; y: number; width: number; height: number },
+  { width, height, margin }: Screen,
+): View {
+  const move = (start: number, size: number, first: number, last: number) => {
+    const end = start + size;
+    if (start < first) return first - start;
+    // A card larger than the space shows its start.
+    return end > last ? Math.max(last - end, first - start) : 0;
+  };
+  const { x, y, zoom } = view;
+  return {
+    x: x + move(x + card.x * zoom, card.width * zoom, margin.left, width - margin.right),
+    y: y + move(y + card.y * zoom, card.height * zoom, margin.top, height - margin.bottom),
+    zoom,
+  };
+}
+
 /** Where a group opens: see "Opening a level" in docs/frontend-design.md. */
 export function openingView(
   graph: Arrangement,
