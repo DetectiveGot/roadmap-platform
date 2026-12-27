@@ -111,4 +111,14 @@
       transform: none !important;
     }
   }
+
+  /*
+   * On phones the whole page scrolls. This keeps the cursor out from under the
+   * notes' controls, which stay at the top.
+   */
+  @media (width < 48rem) {
+    html:has(#notes) {
+      scroll-padding-top: 12rem;
+    }
+  }
 }

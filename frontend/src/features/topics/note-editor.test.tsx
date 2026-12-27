@@ -1,5 +1,13 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import { FakeAccount } from "@/lib/fake-account";
 import { mayLeave } from "@/lib/leave-guard";
@@ -11,6 +19,9 @@ let stored: string | null;
 let sent: string[];
 /** Replaces the backend's next answers to a save. */
 let answerSave: (() => Response | Promise<Response>) | null;
+/** How many times the note was deleted, and what replaces the next answers. */
+let deletions: number;
+let answerDelete: (() => Response | Promise<Response>) | null;
 
 const time = "2020-01-05T00:00:00Z";
 const refuse = (status: number, code: string) =>
@@ -22,6 +33,8 @@ beforeEach(() => {
   stored = null;
   sent = [];
   answerSave = null;
+  deletions = 0;
+  answerDelete = null;
   sessionStorage.clear();
   opened.mockClear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -30,6 +43,13 @@ beforeEach(() => {
     const request = new Request(input, init);
     if (request.method === "GET") {
       return stored === null ? refuse(404, "NOT_FOUND") : noteAnswer(stored);
+    }
+    if (request.method === "DELETE") {
+      deletions++;
+      if (answerDelete) return answerDelete();
+      if (stored === null) return refuse(404, "NOT_FOUND");
+      stored = null;
+      return new Response(null, { status: 204 });
     }
     const { content } = await request.json();
     sent.push(content);
@@ -57,7 +77,11 @@ const page = (open: boolean) => (
     >
       Elsewhere
     </a>
-    <DataProvider>{open && <TopicNotes topicId="t" />}</DataProvider>
+    <DataProvider>
+      <ConfirmationProvider>
+        {open && <TopicNotes topic={{ id: "t", title: "Limits" }} />}
+      </ConfirmationProvider>
+    </DataProvider>
   </FakeAccount>
 );
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
@@ -308,4 +332,81 @@ test("discarding found text keeps the saved note", async () => {
   expect(readUnsavedNote("other", "t")).toBe("not yours");
   await wait(1_500);
   expect(sent).toEqual([]);
+});
+
+async function askToDelete() {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Actions for this note" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete note" }));
+  return within(await screen.findByRole("dialog", { name: "Delete this note?" }));
+}
+
+test("deletes the note after asking, and a new one can be started", async () => {
+  stored = "old";
+  render(page(true));
+  await screen.findByRole("button", { name: "Preview" });
+  const dialog = await askToDelete();
+  dialog.getByText(/your note for Limits/);
+  expect(deletions).toBe(0);
+  fireEvent.click(dialog.getByRole("button", { name: "Delete note" }));
+  await screen.findByText("No note yet");
+  screen.getByText("Note deleted");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(stored).toBeNull();
+  press("Write a note");
+  expect(field().value).toBe("");
+  type("fresh");
+  await wait(1_500);
+  expect(stored).toBe("fresh");
+});
+
+test("the note cannot be deleted while writing it", async () => {
+  await startWriting();
+  expect(screen.queryByRole("button", { name: "Actions for this note" })).toBeNull();
+});
+
+test("a save that is still running cannot bring a deleted note back", async () => {
+  let finishSave = () => {};
+  answerSave = () =>
+    new Promise((resolve) => {
+      finishSave = () => {
+        stored = "slow";
+        resolve(noteAnswer("slow"));
+      };
+    });
+  await startWriting();
+  type("slow");
+  press("Preview");
+  await wait(1_200);
+  const dialog = await askToDelete();
+  fireEvent.click(dialog.getByRole("button", { name: "Delete note" }));
+  await wait(50);
+  dialog.getByRole("button", { name: "Deleting…" });
+  expect(deletions).toBe(0);
+  finishSave();
+  await screen.findByText("No note yet");
+  await wait(2_000);
+  expect(stored).toBeNull();
+  expect(sent).toEqual(["slow"]);
+});
+
+test("a failed deletion keeps the text and can be tried again", async () => {
+  answerSave = offline;
+  answerDelete = offline;
+  stored = "old";
+  render(page(true));
+  fireEvent.click(await screen.findByRole("button", { name: "Write" }));
+  type("newer");
+  await wait(1_200);
+  press("Preview");
+  const dialog = await askToDelete();
+  fireEvent.click(dialog.getByRole("button", { name: "Delete note" }));
+  await dialog.findByText("We couldn’t confirm this note was deleted");
+  expect(copy()).toBe("newer");
+  answerDelete = null;
+  fireEvent.click(dialog.getByRole("button", { name: "Try again" }));
+  await screen.findByText("No note yet");
+  expect(stored).toBeNull();
+  expect(copy()).toBeNull();
 });

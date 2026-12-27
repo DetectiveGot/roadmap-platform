@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "@/lib/account";
-import { useSaveNote } from "@/lib/api/notes";
+import { useDeleteNote, useSaveNote } from "@/lib/api/notes";
 import { guardLeaving } from "@/lib/leave-guard";
 import { createNoteSaver, type SaveState } from "@/lib/note-saver";
 import {
@@ -16,6 +16,7 @@ const LEAVE_WAIT_MS = 3_000;
 export function useNoteDraft(topicId: string, savedText: string) {
   const { user } = useAccount();
   const { mutateAsync: send } = useSaveNote(topicId);
+  const { mutateAsync: deleteSaved } = useDeleteNote(topicId);
   /** What the user typed. Until then, the saved text shows. */
   const [draft, setDraft] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
@@ -51,16 +52,26 @@ export function useNoteDraft(topicId: string, savedText: string) {
     setDraft(text);
   }
 
-  useEffect(() => {
-    function discard() {
-      saver.current?.stop();
-      saver.current = null;
-      setDraft(null);
-      setSaveState({ status: "saved" });
-      setProblem(null);
-      removeUnsavedNote(user.id, topicId);
-    }
+  /** Goes back to the saved text. */
+  const discard = useCallback(() => {
+    saver.current?.stop();
+    saver.current = null;
+    setDraft(null);
+    setSaveState({ status: "saved" });
+    setProblem(null);
+    removeUnsavedNote(user.id, topicId);
+  }, [topicId, user.id]);
 
+  async function remove() {
+    // A save that arrives after the deletion would bring the note back, so
+    // finish saving first. If that fails, the text stays until the note is gone.
+    await saver.current?.saveNow();
+    await deleteSaved();
+    // Only what was typed here. Text found from an earlier visit is still offered.
+    if (saver.current) discard();
+  }
+
+  useEffect(() => {
     const stopGuarding = guardLeaving({
       hasUnsaved: () => saver.current?.hasUnsaved() ?? false,
       ask: async () => {
@@ -85,7 +96,7 @@ export function useNoteDraft(topicId: string, savedText: string) {
       // goes on without this page, and the copy stays if it fails.
       void saver.current?.saveNow();
     };
-  }, [topicId, user.id]);
+  }, [discard]);
 
   return {
     text: draft ?? savedText,
@@ -93,6 +104,7 @@ export function useNoteDraft(topicId: string, savedText: string) {
     saveState,
     problem,
     retry: () => void saver.current?.saveNow(),
+    remove,
     leaving,
     found:
       found === null

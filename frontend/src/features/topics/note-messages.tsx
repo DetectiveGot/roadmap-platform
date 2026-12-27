@@ -21,11 +21,17 @@ function NoteMessage({
   return (
     <div
       role={role}
-      className="flex min-h-14 items-center gap-2.5 rounded-lg bg-raised py-2 pr-2 pl-3.5 text-sm"
+      // On phones the buttons go below the text.
+      className={cn(
+        "flex flex-col gap-0.5 rounded-lg bg-raised px-3.5 pt-3.5 text-sm md:min-h-14 md:flex-row md:items-center md:gap-2.5 md:py-2 md:pr-2",
+        children ? "pb-1" : "pb-3.5",
+      )}
     >
-      {icon}
-      <p className="flex-1">{text}</p>
-      {children}
+      <div className="flex flex-1 gap-2.5 *:first:max-md:mt-0.5 md:items-center">
+        {icon}
+        <p className="flex-1">{text}</p>
+      </div>
+      {children && <div className="flex gap-2.5 max-md:pl-4.5">{children}</div>}
     </div>
   );
 }

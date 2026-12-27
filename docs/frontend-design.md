@@ -274,7 +274,6 @@ Approved on 2026-12-26 with the step 9 designs in Figma.
 - **"Edit prerequisites"** lists only the topics beside this one, because only those can be linked. A topic that already depends on this one, directly or through others, is greyed out with the reason, because adding it would make a circle.
 - **Each prerequisite saves at once**, one at a time. If a try that lost its connection was saved after all, trying again counts as added.
 - **Resources are loaded separately**, so a status change does not reload them. If they or the prerequisites fail to load, only that part shows "Try again".
-- **Notes are left out until step 10.** Until then the middle of the page is empty on desktop, and phones show two tabs.
 
 ### 9.10 Notes
 
@@ -284,6 +283,8 @@ Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the savi
 - **Typing after a failed save tries again** with the new text. Without new typing, only "Try again" sends it.
 - **Unsaved text is never restored by itself.** The topic says that it was found and offers "Restore it" and "Discard", so old text cannot replace a newer note unnoticed.
 - **In a long note**, the title row stays at the top while the text scrolls. It holds the save status, Write and Preview, and any message.
+- **On phones**, Notes is the first tab and opens first. Changing tabs only hides the others, so a note keeps its text and undo history.
+- **Deleting a note** is in the "⋯" menu, which shows in Preview only. A save that is still running finishes first, because it would otherwise bring the note back. Until the deletion is confirmed, the text stays on screen.
 - **An empty note** counts as "No note yet" the next time the topic opens.
 - **A note that is too long to save** stays on screen and asks to be made shorter. The app checks the backend's 4 MiB limit itself, because the browser reports a refused large request as a lost connection.
 - **A formula with a mistake** shows as the text that was typed.

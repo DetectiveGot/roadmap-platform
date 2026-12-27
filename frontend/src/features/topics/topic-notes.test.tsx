@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import { FakeAccount } from "@/lib/fake-account";
 import { TopicNotes } from "./topic-notes";
@@ -26,7 +27,9 @@ const open = () =>
   render(
     <FakeAccount>
       <DataProvider>
-        <TopicNotes topicId="t" />
+        <ConfirmationProvider>
+          <TopicNotes topic={{ id: "t", title: "Limits" }} />
+        </ConfirmationProvider>
       </DataProvider>
     </FakeAccount>,
   );

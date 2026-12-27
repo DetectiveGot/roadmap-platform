@@ -3,6 +3,7 @@ import { Button } from "@/components/button";
 import { cn } from "@/lib/cn";
 import type { SaveState } from "@/lib/note-saver";
 import { LeaveDialog, SaveProblem, UnsavedTextFound } from "./note-messages";
+import { NoteMenu } from "./note-menu";
 import { NotePreview } from "./note-preview";
 import { useNoteDraft } from "./use-note-draft";
 
@@ -10,7 +11,8 @@ type Mode = "write" | "preview";
 
 /**
  * The "Notes" part of the page. Its title row stays visible while a long note
- * scrolls, with `controls` at the end and any `message` below.
+ * scrolls, with `controls` at the end and any `message` below. On phones the tab
+ * already says "Notes", so only the rest of the row shows.
  */
 export function NotesSection({
   status,
@@ -26,9 +28,18 @@ export function NotesSection({
   return (
     <section aria-labelledby="notes" className="flex flex-col gap-5">
       {/* A little wider, to cover the focus outline of the text field below. */}
-      <div className="sticky top-0 z-5 -mx-0.5 -mt-4 flex flex-col gap-3 bg-panel px-0.5 pt-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-3">
-          <h2 id="notes" className="text-xl font-semibold">
+      <div className={cn(
+          "sticky top-0 z-5 -mx-0.5 -mt-2 flex flex-col gap-2 bg-panel px-0.5 pt-2 md:-mt-4 md:gap-3 md:pt-4",
+          !controls && !message && "max-md:sr-only",
+        )}
+      >
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-2 md:pb-3",
+            !controls && "max-md:sr-only",
+          )}
+        >
+          <h2 id="notes" className="text-xl font-semibold max-md:sr-only">
             Notes
           </h2>
           {status}
@@ -44,9 +55,11 @@ export function NotesSection({
 /** Reads, writes and saves one topic's note. */
 export function NoteEditor({
   topicId,
+  topicTitle,
   savedText,
 }: {
   topicId: string;
+  topicTitle: string;
   /** Empty if there is no note yet. */
   savedText: string;
 }) {
@@ -60,6 +73,12 @@ export function NoteEditor({
   function show(next: Mode) {
     setMode(next);
     if (next === "write") setStarted(true);
+  }
+
+  async function remove() {
+    await note.remove();
+    // Back to "No note yet".
+    setStarted(false);
   }
 
   useEffect(() => {
@@ -92,7 +111,14 @@ export function NoteEditor({
   return (
     <NotesSection
       status={<SaveStatus state={note.saveState} />}
-      controls={<ModeSwitch mode={mode} onChange={show} />}
+      controls={
+        <div className="flex gap-2">
+          <ModeSwitch mode={mode} onChange={show} />
+          {mode === "preview" && (
+            <NoteMenu topicTitle={topicTitle} onDelete={remove} />
+          )}
+        </div>
+      }
       message={
         <>
           {note.problem !== null && (

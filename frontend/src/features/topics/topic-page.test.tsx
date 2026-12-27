@@ -220,6 +220,10 @@ test("phones show one tab at a time", async () => {
     },
   ];
   await open("Limits");
+  screen.getByRole("tabpanel", { name: "Notes" });
+  await screen.findByText("No note yet");
+  expect(screen.queryByRole("region", { name: "Needed first" })).toBeNull();
+  openTab("Prerequisites");
   screen.getByRole("tabpanel", { name: "Prerequisites" });
   await (await part("Needed first")).findByRole("link", { name: "Algebra" });
   expect(screen.queryByRole("region", { name: "1 resource" })).toBeNull();
@@ -241,6 +245,7 @@ test("a tab that fails to load can be tried again", async () => {
   phone = true;
   broken = ["/dependencies", "/resources"];
   await open("Limits");
+  openTab("Prerequisites");
   const failed = await part("Prerequisites didn’t load");
   openTab("Resources");
   const resourcesFailed = await part("Resources didn’t load");
@@ -250,6 +255,22 @@ test("a tab that fails to load can be tried again", async () => {
   openTab("Prerequisites");
   fireEvent.click(failed.getByRole("button", { name: "Try again" }));
   await part("Needed first");
+});
+
+test("changing tabs or turning the phone keeps what is being written", async () => {
+  phone = true;
+  await open("Maths");
+  await part("Subtopics");
+  fireEvent.click(await screen.findByRole("button", { name: "Write a note" }));
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox");
+  fireEvent.change(field, { target: { value: "Half a thought" } });
+  openTab("Resources");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  openTab("Notes");
+  phone = false;
+  act(() => listeners.forEach((listener) => listener()));
+  expect(screen.getByRole("textbox")).toBe(field);
+  expect(field.value).toBe("Half a thought");
 });
 
 test("turning a phone sideways keeps an open form", async () => {
