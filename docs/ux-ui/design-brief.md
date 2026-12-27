@@ -111,7 +111,7 @@ The design should adopt the navigation principles of a file explorer without dir
 
 Place the **Explorer / Graph** switch in roadmap navigation. Open Graph at the selected topic's level, or at the root from the overview. Show the current group path with a way back to each level. Keep **Open subtopics** separate from selecting a parent, so learners can read its notes without losing their place.
 
-Use a consistent layout direction and an arrowhead at the dependent end. On selection, distinguish incoming and outgoing connections with direction and the labels **Prerequisites** and **Dependents**. Show their topic names in text as well, so users can understand the same relationships without tracing lines. Keep disconnected topics visible. On an empty roadmap, offer the existing topic creation flow. A group without edges still shows all its topics.
+Use a consistent layout direction and an arrowhead at the dependent end. On selection, distinguish incoming and outgoing connections with direction and the labels **Prerequisites** and **Needed for**. Show their topic names in text as well, so users can understand the same relationships without tracing lines. Keep disconnected topics visible. On an empty roadmap, offer the existing topic creation flow. A group without edges still shows all its topics.
 
 Show the five leaf statuses using the explorer's icons and text. For parents, show derived progress. Label availability separately. A blocked node remains selectable, and its workspace explains unmet prerequisites, including those outside the visible sibling group. A parent with skipped descendants can satisfy a prerequisite below 100% progress.
 

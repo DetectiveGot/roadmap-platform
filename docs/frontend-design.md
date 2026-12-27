@@ -34,6 +34,7 @@ This document covers the choices that are expensive to change later: addresses, 
 - Opening a page or another graph level adds a step, so Back returns to it.
 - Selecting a node in the graph replaces the current step, so Back does not replay every click.
 - The Explorer / Graph switch keeps the selected topic. With nothing selected, Explorer opens the overview.
+- On phones, the details cover the graph, so opening them adds a step and Back closes them.
 
 ## 2. Page layout
 
@@ -233,7 +234,7 @@ Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on 
 
 - **Arrange in the background** with a Web Worker, so a large group does not freeze the page.
 - **Topics without dependencies go in rows below the others.** Dagre alone stacks them in one tall column.
-- **A large group must not open fully zoomed out**, because its text is too small to read. How far out it opens still has to be designed before step 11.
+- **A large group must not open fully zoomed out**, because its text is too small to read. Section 9.11 says how it opens.
 
 ### 9.6 Roadmap page
 
@@ -292,6 +293,20 @@ Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the savi
 - **Wide tables and code** scroll sideways inside the note.
 - **HTML typed in a note** shows as typed and never runs. A picture shows only its description.
 - **`$$…$$` is a block**, also on one line. Dollar signs used for money, such as "$5 and $10", are not math.
+
+### 9.11 Graph
+
+Approved on 2026-12-27 with the step 11 designs in Figma.
+
+- **Opening a level:** a small group is shown whole. A large group starts at its first topics, big enough to read. If a topic is selected, it is in the middle.
+- **"Fit view" in a large group** shows topics as small blocks with their status icon. Pointing at one, or reaching it with the keyboard, shows its name. It stops zooming out while the icons are still visible, so a very large group may still need dragging.
+- **Card size:** groups of up to 8 topics use the bigger cards, and larger groups use the smaller ones. Long names end in "…".
+- **Direction:** arrows run from left to right. On phones, groups of up to 8 topics run from top to bottom.
+- **The details** use the same "Blocked" card as the topic page. A topic with subtopics also has an "Open subtopics" button there.
+- **The words are "Prerequisites" and "Needed for"**, the same as on the topic page.
+- **On phones**, switching from Explorer to Graph shows the graph with the topic marked. Tapping a topic opens its details. After closing them the topic stays marked, so its arrows can be seen.
+- **Keyboard:** Tab enters the graph, arrow keys move between topics, and Enter opens the details.
+- **A link to a level without subtopics** shows that topic in its own group instead of an empty graph.
 
 ## 10. Known limits
 
