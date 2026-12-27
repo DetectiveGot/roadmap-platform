@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Dependency, LearningStatus, Topic } from "@/lib/api/topics";
+import { FakeAccount } from "@/lib/fake-account";
 import { ExplorerFrame } from "./explorer-frame";
 import { OpenBranchesProvider } from "./open-branches";
 import { TopicPage } from "./topic-page";
@@ -111,19 +112,21 @@ function App({ first }: { first?: string }) {
     goTo = setTopicId;
   }, []);
   return (
-    <DataProvider>
-      <ConfirmationProvider>
-        <OpenBranchesProvider roadmapId="r" selectedId={topicId}>
-          <ExplorerFrame roadmapId="r" selectedId={topicId} topBar={null}>
-            {topicId ? (
-              <TopicPage roadmapId="r" topicId={topicId} />
-            ) : (
-              <h1>Overview page</h1>
-            )}
-          </ExplorerFrame>
-        </OpenBranchesProvider>
-      </ConfirmationProvider>
-    </DataProvider>
+    <FakeAccount>
+      <DataProvider>
+        <ConfirmationProvider>
+          <OpenBranchesProvider roadmapId="r" selectedId={topicId}>
+            <ExplorerFrame roadmapId="r" selectedId={topicId} topBar={null}>
+              {topicId ? (
+                <TopicPage roadmapId="r" topicId={topicId} />
+              ) : (
+                <h1>Overview page</h1>
+              )}
+            </ExplorerFrame>
+          </OpenBranchesProvider>
+        </ConfirmationProvider>
+      </DataProvider>
+    </FakeAccount>
   );
 }
 

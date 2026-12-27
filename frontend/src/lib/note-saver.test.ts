@@ -27,6 +27,20 @@ function open(savedText = "") {
 const pause = (ms = SAVE_DELAY_MS) => vi.advanceTimersByTimeAsync(ms);
 const sentTexts = () => sends.map(({ text }) => text);
 
+test("stopping gives up on the text, also during a save", async () => {
+  const note = open();
+  note.change("a");
+  expect(note.hasUnsaved()).toBe(true);
+  await pause();
+  note.change("ab");
+  note.stop();
+  expect(note.hasUnsaved()).toBe(false);
+  sends[0].succeed();
+  await note.saveNow();
+  await pause();
+  expect(sentTexts()).toEqual(["a"]);
+});
+
 test("saves once, after typing stops", async () => {
   const note = open();
   note.change("a");

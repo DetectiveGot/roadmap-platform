@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DataProvider } from "@/lib/api/data-provider";
+import { FakeAccount } from "@/lib/fake-account";
 import { TopicNotes } from "./topic-notes";
 
 let answer: () => Response;
@@ -23,9 +24,11 @@ afterEach(() => {
 
 const open = () =>
   render(
-    <DataProvider>
-      <TopicNotes topicId="t" />
-    </DataProvider>,
+    <FakeAccount>
+      <DataProvider>
+        <TopicNotes topicId="t" />
+      </DataProvider>
+    </FakeAccount>,
   );
 
 test("shows the note", async () => {

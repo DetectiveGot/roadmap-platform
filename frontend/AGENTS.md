@@ -6,7 +6,7 @@ These add to the root `AGENTS.md`. Keep this file to about one page. Add a rule 
 
 - Follow `docs/frontend-design.md` for routes, page layout, data loading and state. If a screen needs something different, ask and update that document first.
 - Read the relevant part of `docs/functional-requirements.md`, `docs/ux-ui/design-brief.md` and `docs/api/openapi.yaml`.
-- Match the approved Figma design: file `NmLWjkJNaKxJUBAeOrZo6c`, sections `62:1411` (core screens), `70:1818` (dialogs), `71:2368` (states), `137:9353` (more topic dialogs), `146:9885` (more of the topic page) and `166:10575` (more of notes). If it conflicts with the requirements, ask.
+- Match the approved Figma design: file `NmLWjkJNaKxJUBAeOrZo6c`, sections `62:1411` (core screens), `70:1818` (dialogs), `71:2368` (states), `137:9353` (more topic dialogs), `146:9885` (more of the topic page) and `166:10575`, `172:11023` (more of notes). If it conflicts with the requirements, ask.
 - Look at how an existing screen does it and follow that pattern.
 - Check the documentation for the installed Next.js version. Do not rely on memory.
 - UI libraries are allowed if they pass the safety check below. Ask before adding any other kind of dependency that is not approved in the root `AGENTS.md`.

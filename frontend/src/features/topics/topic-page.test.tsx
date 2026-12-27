@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Dependency, LearningStatus, Topic } from "@/lib/api/topics";
+import { FakeAccount } from "@/lib/fake-account";
 import { OpenBranchesProvider } from "./open-branches";
 import { TopicActionsProvider } from "./topic-actions";
 import { TopicPage } from "./topic-page";
@@ -108,15 +109,17 @@ afterEach(() => {
 
 async function open(id: string) {
   render(
-    <DataProvider>
-      <ConfirmationProvider>
-        <OpenBranchesProvider roadmapId="r" selectedId={id}>
-          <TopicActionsProvider roadmapId="r" selectedId={id} onCheckTopics={() => {}}>
-            <TopicPage roadmapId="r" topicId={id} />
-          </TopicActionsProvider>
-        </OpenBranchesProvider>
-      </ConfirmationProvider>
-    </DataProvider>,
+    <FakeAccount>
+      <DataProvider>
+        <ConfirmationProvider>
+          <OpenBranchesProvider roadmapId="r" selectedId={id}>
+            <TopicActionsProvider roadmapId="r" selectedId={id} onCheckTopics={() => {}}>
+              <TopicPage roadmapId="r" topicId={id} />
+            </TopicActionsProvider>
+          </OpenBranchesProvider>
+        </ConfirmationProvider>
+      </DataProvider>
+    </FakeAccount>,
   );
   await screen.findByRole("heading", { name: id, level: 1 });
 }

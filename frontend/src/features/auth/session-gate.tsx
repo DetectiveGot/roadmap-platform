@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  createContext,
   type ReactNode,
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -11,31 +9,19 @@ import {
 } from "react";
 import { Button } from "@/components/button";
 import { ErrorMessage } from "@/components/message";
+import { AccountContext, type User } from "@/lib/account";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import { request } from "@/lib/api/request";
-import type { components } from "@/lib/api/schema";
 import { onSessionEnded } from "@/lib/api/session";
+import { mayLeave } from "@/lib/leave-guard";
+import { removeAllUnsavedNotes } from "@/lib/unsaved-note";
 import { SignIn, type SignInReason } from "./sign-in";
-
-type User = components["schemas"]["User"];
 
 type Session =
   | { status: "loading" }
   | { status: "failed"; error: unknown }
   | { status: "signed-out"; reason: SignInReason }
   | { status: "signed-in"; user: User };
-
-const AccountContext = createContext<{
-  user: User;
-  logOut: () => Promise<void>;
-} | null>(null);
-
-/** The signed-in user. Only works inside `SessionGate`. */
-export function useAccount() {
-  const account = useContext(AccountContext);
-  if (!account) throw new Error("useAccount needs a SessionGate around it.");
-  return account;
-}
 
 function isSignedOut(error: unknown) {
   return error instanceof ApiError && error.code === "UNAUTHORIZED";
@@ -106,6 +92,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     tabs.current = channel;
     channel.onmessage = ({ data }: MessageEvent<string | null>) => {
       if (data && data === userId.current) return;
+      if (data === null) removeAllUnsavedNotes();
       // Hide this tab's content at once, then let the backend confirm.
       setSession({ status: "loading" });
       setAttempt((current) => current + 1);
@@ -120,12 +107,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }, [session]);
 
   async function logOut() {
+    if (!(await mayLeave())) return;
     try {
       await request("post", "/auth/logout");
     } catch (error) {
       // The session was already over, which is what the user wanted.
       if (!isSignedOut(error)) throw error;
     }
+    removeAllUnsavedNotes();
     setSession({ status: "signed-out", reason: "new" });
     tabs.current?.postMessage(null);
   }

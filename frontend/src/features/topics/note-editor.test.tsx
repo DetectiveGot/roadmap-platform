@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DataProvider } from "@/lib/api/data-provider";
+import { FakeAccount } from "@/lib/fake-account";
+import { mayLeave } from "@/lib/leave-guard";
+import { readUnsavedNote } from "@/lib/unsaved-note";
 import { TopicNotes } from "./topic-notes";
 
 /** What the fake backend holds, and every text it was sent. */
@@ -19,6 +22,8 @@ beforeEach(() => {
   stored = null;
   sent = [];
   answerSave = null;
+  sessionStorage.clear();
+  opened.mockClear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -40,8 +45,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const opened = vi.fn();
 const page = (open: boolean) => (
-  <DataProvider>{open && <TopicNotes topicId="t" />}</DataProvider>
+  <FakeAccount>
+    <a
+      href="/elsewhere"
+      onClick={(event) => {
+        event.preventDefault();
+        opened();
+      }}
+    >
+      Elsewhere
+    </a>
+    <DataProvider>{open && <TopicNotes topicId="t" />}</DataProvider>
+  </FakeAccount>
 );
 const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
@@ -145,4 +162,150 @@ test("leaving saves at once, and coming back waits for that save", async () => {
   await wait(50);
   fireEvent.click(await screen.findByRole("button", { name: "Write" }));
   expect(field().value).toBe("last words");
+});
+
+const offline = () => Promise.reject(new TypeError("Failed to fetch"));
+const goElsewhere = async () => {
+  fireEvent.click(screen.getByRole("link", { name: "Elsewhere", hidden: true }));
+  await wait(50);
+};
+const copy = () => readUnsavedNote("me", "t");
+
+test("a link saves first, and does not ask if that works", async () => {
+  await startWriting();
+  type("quick");
+  expect(copy()).toBe("quick");
+  await goElsewhere();
+  expect(stored).toBe("quick");
+  expect(copy()).toBeNull();
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a link asks if the text cannot be saved", async () => {
+  answerSave = offline;
+  await startWriting();
+  type("precious");
+  await goElsewhere();
+  screen.getByRole("dialog", { name: "Leave without saving?" });
+  expect(opened).not.toHaveBeenCalled();
+  press("Keep editing");
+  await wait(50);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(field().value).toBe("precious");
+  expect(copy()).toBe("precious");
+
+  await goElsewhere();
+  const before = sent.length;
+  press("Discard changes");
+  await wait(2_000);
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(copy()).toBeNull();
+  expect(sent).toHaveLength(before);
+});
+
+test("a save that hangs does not trap the user", async () => {
+  answerSave = () => new Promise(() => {});
+  await startWriting();
+  type("slow");
+  await goElsewhere();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await wait(3_000);
+  screen.getByRole("dialog");
+});
+
+test("writing still saves after discarding without leaving", async () => {
+  answerSave = offline;
+  await startWriting();
+  type("gone");
+  const answer = mayLeave();
+  await wait(50);
+  press("Discard changes");
+  await expect(answer).resolves.toBe(true);
+  answerSave = null;
+  await wait(50);
+  type("new");
+  await wait(1_500);
+  expect(stored).toBe("new");
+});
+
+test("links to new tabs and saved notes are left alone", async () => {
+  await startWriting();
+  await goElsewhere();
+  expect(opened).toHaveBeenCalledTimes(1);
+  type("x");
+  fireEvent.click(screen.getByRole("link", { name: "Elsewhere" }), { ctrlKey: true });
+  expect(opened).toHaveBeenCalledTimes(2);
+  expect(sent).toEqual([]);
+});
+
+test("closing the tab asks only while something is not saved", async () => {
+  const close = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  await startWriting();
+  expect(close()).toBe(false);
+  type("x");
+  expect(close()).toBe(true);
+  await wait(1_500);
+  expect(close()).toBe(false);
+});
+
+test("Back asks as well, then goes to the same place", async () => {
+  const traverseTo = vi.fn();
+  const navigation = Object.assign(new EventTarget(), { traverseTo });
+  vi.stubGlobal("navigation", navigation);
+  const goBack = () => {
+    const event = Object.assign(new Event("navigate", { cancelable: true }), {
+      navigationType: "traverse",
+      destination: { key: "previous" },
+    });
+    navigation.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  answerSave = offline;
+  await startWriting();
+  expect(goBack()).toBe(false);
+  type("x");
+  expect(goBack()).toBe(true);
+  await wait(50);
+  press("Discard changes");
+  await wait(50);
+  expect(traverseTo).toHaveBeenCalledWith("previous");
+  expect(goBack()).toBe(false);
+});
+
+test("offers unsaved text the next time, and never puts it back by itself", async () => {
+  stored = "old";
+  answerSave = offline;
+  const view = render(page(true));
+  fireEvent.click(await screen.findByRole("button", { name: "Write" }));
+  type("newer");
+  view.rerender(page(false));
+  await wait(50);
+  answerSave = null;
+  view.rerender(page(true));
+  await screen.findByText("You have text here that wasn’t saved.");
+  press("Write");
+  expect(field().value).toBe("old");
+  press("Restore it");
+  expect(field().value).toBe("newer");
+  await wait(1_500);
+  expect(stored).toBe("newer");
+  expect(copy()).toBeNull();
+  expect(screen.queryByText("You have text here that wasn’t saved.")).toBeNull();
+});
+
+test("discarding found text keeps the saved note", async () => {
+  sessionStorage.setItem("unsaved-note:me:t", "lost");
+  sessionStorage.setItem("unsaved-note:other:t", "not yours");
+  render(page(true));
+  await screen.findByText("No note yet");
+  press("Discard");
+  expect(copy()).toBeNull();
+  expect(readUnsavedNote("other", "t")).toBe("not yours");
+  await wait(1_500);
+  expect(sent).toEqual([]);
 });

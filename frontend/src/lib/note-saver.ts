@@ -29,8 +29,10 @@ export function createNoteSaver({
   let state: SaveState = { status: "saved" };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | undefined;
+  let stopped = false;
 
   function show(next: SaveState) {
+    if (stopped) return;
     state = next;
     onState(next);
   }
@@ -53,8 +55,18 @@ export function createNoteSaver({
       }
       saved = text;
       // Text typed meanwhile goes next, unless its own wait is still running.
-    } while (latest !== saved && !timer);
+    } while (latest !== saved && !timer && !stopped);
     show({ status: latest === saved ? "saved" : "waiting" });
+  }
+
+  function hasUnsaved() {
+    return !stopped && latest !== saved;
+  }
+
+  /** Gives up on text that is not saved. A save that is running goes on. */
+  function stop() {
+    stopWaiting();
+    stopped = true;
   }
 
   /**
@@ -63,7 +75,7 @@ export function createNoteSaver({
    */
   async function saveNow() {
     stopWaiting();
-    if (!running && latest !== saved) {
+    if (!running && hasUnsaved()) {
       running = sendLatest().finally(() => {
         running = undefined;
       });
@@ -84,5 +96,5 @@ export function createNoteSaver({
     if (!running && state.status !== "failed") show({ status: "waiting" });
   }
 
-  return { change, saveNow };
+  return { change, saveNow, hasUnsaved, stop };
 }
