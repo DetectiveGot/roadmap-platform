@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, Newsreader } from "next/font/google";
+import { DM_Mono, DM_Sans, Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 import { ThemeSync } from "@/components/theme-sync";
 import { themeScript } from "@/lib/theme";
@@ -7,11 +7,18 @@ import "@/styles/globals.css";
 
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 
-// Only used for reading notes, so it is not downloaded ahead of time.
+// These two are only used for notes, so they are not downloaded ahead of time.
 const newsreader = Newsreader({
   subsets: ["latin"],
   style: ["normal", "italic"],
   variable: "--font-newsreader",
+  preload: false,
+});
+
+const dmMono = DM_Mono({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-dm-mono",
   preload: false,
 });
 
@@ -25,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // The theme script changes <html> before React starts, which is expected.
     <html
       lang="en"
-      className={`${dmSans.variable} ${newsreader.variable}`}
+      className={`${dmSans.variable} ${newsreader.variable} ${dmMono.variable}`}
       suppressHydrationWarning
     >
       <head>

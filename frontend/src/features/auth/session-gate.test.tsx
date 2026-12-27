@@ -9,6 +9,7 @@ import {
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { request } from "@/lib/api/request";
+import { guardLeaving } from "@/lib/leave-guard";
 import { AccountMenu } from "./account-menu";
 import { SessionGate } from "./session-gate";
 
@@ -232,4 +233,20 @@ test("switches user when someone else signs in from another tab", async () => {
   await screen.findByText("Private page");
   expect(await heard).toBe("2");
   otherTab.close();
+});
+
+test("logging out waits for a note, and removes copies of unsaved text", async () => {
+  sessionStorage.setItem("unsaved-note:1:t", "text");
+  let leave = false;
+  const stop = guardLeaving({ hasUnsaved: () => true, ask: async () => leave });
+  open();
+  await chooseLogOut();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.getByText("Private page")).toBeDefined();
+  expect(sessionStorage).toHaveLength(1);
+  leave = true;
+  await chooseLogOut();
+  await waitFor(() => expect(screen.queryByText("Private page")).toBeNull());
+  expect(sessionStorage).toHaveLength(0);
+  stop();
 });

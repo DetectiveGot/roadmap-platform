@@ -26,7 +26,7 @@ export function TopicMenu({ topic, topics }: { topic: Topic; topics: Topic[] }) 
         aria-label={`Actions for ${topic.title}`}
         className={cn(
           buttonStyles({ variant: "secondary" }),
-          "size-11 px-0 md:size-10",
+          "size-11 shrink-0 px-0 md:size-10",
         )}
       >
         <Ellipsis aria-hidden className="size-4" />

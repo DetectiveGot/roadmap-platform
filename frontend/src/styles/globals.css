@@ -49,6 +49,15 @@
   --text-4xl--line-height: 2.5rem;
   --text-5xl: 2.25rem;
   --text-5xl--line-height: 2.75rem;
+  /* Only for reading and writing notes. */
+  --text-code: 0.9375rem;
+  --text-code--line-height: 1.625rem;
+  --text-reading: 1.1875rem;
+  --text-reading--line-height: 1.875rem;
+  --text-reading-lg: 1.375rem;
+  --text-reading-lg--line-height: 1.875rem;
+  --text-reading-xl: 1.625rem;
+  --text-reading-xl--line-height: 2.125rem;
 
   --radius-*: initial;
   --radius-sm: 0.25rem;
@@ -61,6 +70,7 @@
 @theme inline {
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
 }
 
 @layer base {
@@ -99,6 +109,16 @@
     [data-radix-popper-content-wrapper]:has(> [data-menu]) {
       inset: auto 0 0 !important;
       transform: none !important;
+    }
+  }
+
+  /*
+   * On phones the whole page scrolls. This keeps the cursor out from under the
+   * notes' controls, which stay at the top.
+   */
+  @media (width < 48rem) {
+    html:has(#notes) {
+      scroll-padding-top: 12rem;
     }
   }
 }

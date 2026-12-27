@@ -1,3 +1,8 @@
 # pnpm downloads this Node.js version and uses it to run this project's scripts.
 # Keep it in line with "engines" in package.json.
 useNodeVersion: 24.15.0
+
+# rehype-katex asks for an older KaTeX with a known vulnerability. Keep this the
+# same as "katex" in package.json, so the math and its styles match.
+overrides:
+  katex: 0.19.1

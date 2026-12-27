@@ -155,7 +155,8 @@ Notes save by themselves, so they need the most care.
 - Saving starts about one second after typing stops, and when leaving the topic.
 - Only one save runs at a time. If the text changed meanwhile, the newest text is sent next.
 - The screen shows Saving, Saved or the problem. A failed save keeps the text and offers to try again.
-- Leaving with unsaved text shows the "Leave with unsaved note" dialog.
+- Leaving a topic or logging out first tries to save. The "Leave with unsaved note" dialog shows only if that fails or takes longer than three seconds.
+- Closing or reloading the tab before the text is saved shows the browser's own question.
 - **If the session ends while writing**, the sign-in screen replaces the page. The unsaved text is kept in `sessionStorage` under the user's ID and offered back after signing in. It is removed once saved, on logout, and when the tab closes.
 - **Two tabs editing one note:** the last save wins, because the API cannot detect the conflict.
 - A 404 for the note means "no note yet" when the topic exists.
@@ -273,10 +274,27 @@ Approved on 2026-12-26 with the step 9 designs in Figma.
 - **"Edit prerequisites"** lists only the topics beside this one, because only those can be linked. A topic that already depends on this one, directly or through others, is greyed out with the reason, because adding it would make a circle.
 - **Each prerequisite saves at once**, one at a time. If a try that lost its connection was saved after all, trying again counts as added.
 - **Resources are loaded separately**, so a status change does not reload them. If they or the prerequisites fail to load, only that part shows "Try again".
-- **Notes are left out until step 10.** Until then the middle of the page is empty on desktop, and phones show two tabs.
+
+### 9.10 Notes
+
+Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the saving rules.
+
+- **Opening a topic** shows Preview if it has a note. "Write a note" opens Write.
+- **Typing after a failed save tries again** with the new text. Without new typing, only "Try again" sends it.
+- **Unsaved text is never restored by itself.** The topic says that it was found and offers "Restore it" and "Discard", so old text cannot replace a newer note unnoticed.
+- **In a long note**, the title row stays at the top while the text scrolls. It holds the save status, Write and Preview, and any message.
+- **On phones**, Notes is the first tab and opens first. Changing tabs only hides the others, so a note keeps its text and undo history.
+- **Deleting a note** is in the "⋯" menu, which shows in Preview only. A save that is still running finishes first, because it would otherwise bring the note back. Until the deletion is confirmed, the text stays on screen.
+- **An empty note** counts as "No note yet" the next time the topic opens.
+- **A note that is too long to save** stays on screen and asks to be made shorter. The app checks the backend's 4 MiB limit itself, because the browser reports a refused large request as a lost connection.
+- **A formula with a mistake** shows as the text that was typed.
+- **Links in notes** may use `https`, `http` or `mailto` (NFR-SEC-07). Resources stay `https` only.
+- **Wide tables and code** scroll sideways inside the note.
+- **HTML typed in a note** shows as typed and never runs. A picture shows only its description.
+- **`$$…$$` is a block**, also on one line. Dollar signs used for money, such as "$5 and $10", are not math.
 
 ## 10. Known limits
 
 - **Addresses contain long IDs.** Readable ones would need backend changes.
 - **The whole roadmap's topics reload after each change.** This is simple and always correct. Measured in step 7 with 500 topics and about 1,000 dependencies, on the development laptop with a local backend: the list is 167 KB and takes 15 to 30 ms to load, and opening or closing a branch takes 9 to 20 ms with every row showing. A slow connection or phone was not measured.
-- **Next.js cannot block every way of leaving a page.** Links and closing the tab can be caught, but the Back button needs testing in step 10. The `sessionStorage` copy limits the damage.
+- **Not every way of leaving a page can be blocked.** Links, closing the tab and logging out are caught. Back is caught only in browsers with the Navigation API. In others the page leaves at once, still tries to save, and keeps the copy in `sessionStorage` if that fails.

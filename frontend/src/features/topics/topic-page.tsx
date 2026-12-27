@@ -5,16 +5,16 @@ import { buttonStyles } from "@/components/button";
 import { ErrorMessage } from "@/components/message";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
-import { cn } from "@/lib/cn";
 import { useIsPhone } from "@/lib/phone";
 import { isLeaf } from "@/lib/topic-tree";
 import { BlockedCard } from "./blocked-card";
 import { Subtopics } from "./subtopics";
 import { useTopicActions } from "./topic-actions";
+import { TopicNotes } from "./topic-notes";
 import { TopicPrerequisites } from "./topic-prerequisites";
 import { TopicResources } from "./topic-resources";
 import { TopicStatus } from "./topic-status";
-import { TopicTabs } from "./topic-tabs";
+import { TopicTab, TopicTabList, TopicTabs } from "./topic-tabs";
 
 /** Shown inside `ExplorerFrame`. */
 export function TopicPage({
@@ -54,7 +54,12 @@ export function TopicPage({
    */
   return (
     <div className="@container">
-      <div className="flex flex-col gap-6 px-5 py-7 md:px-12 md:py-10 @4xl:flex-row @4xl:gap-14">
+      {/* The key gives each topic its own tab, editor and dialogs. */}
+      <TopicTabs
+        key={topic.id}
+        asTabs={isPhone}
+        className="flex flex-col gap-6 px-5 py-7 md:px-12 md:py-10 @4xl:flex-row @4xl:gap-14"
+      >
         <div className="contents @4xl:flex @4xl:min-w-0 @4xl:flex-1 @4xl:flex-col @4xl:gap-8">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5 wrap-anywhere md:gap-2">
@@ -71,20 +76,14 @@ export function TopicPage({
                 </p>
               )}
             </div>
-            {/* The key drops an old error when another topic opens. */}
-            <TopicStatus key={topic.id} topic={topic} topics={topics} />
+            <TopicStatus topic={topic} topics={topics} />
           </div>
-          <div
-            className={cn(
-              "order-2 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8",
-              isLeaf(topic) && "max-md:hidden",
-            )}
-          >
+          <div className="order-2 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
             {!isLeaf(topic) && <Subtopics topic={topic} topics={topics} />}
-            {/* On phones, notes will be the first tab. */}
-            <p className="text-sm text-muted max-md:hidden">
-              Notes aren’t built yet.
-            </p>
+            <TopicTabList />
+            <TopicTab name="Notes">
+              <TopicNotes topic={topic} />
+            </TopicTab>
           </div>
         </div>
         <div className="contents @4xl:flex @4xl:w-70 @4xl:shrink-0 @4xl:flex-col @4xl:gap-8">
@@ -93,27 +92,16 @@ export function TopicPage({
               <BlockedCard topic={topic} topics={topics} />
             </div>
           )}
-          <div className="order-3 @4xl:order-0">
-            {/* The key closes an open dialog when another topic opens. */}
-            <TopicTabs
-              key={topic.id}
-              asTabs={isPhone}
-              parts={[
-                {
-                  name: "Prerequisites",
-                  content: (
-                    <TopicPrerequisites topic={topic} topics={topics} inTab={isPhone} />
-                  ),
-                },
-                {
-                  name: "Resources",
-                  content: <TopicResources topic={topic} inTab={isPhone} />,
-                },
-              ]}
-            />
+          <div className="order-3 flex flex-col gap-6 @4xl:order-0 @4xl:gap-8">
+            <TopicTab name="Prerequisites">
+              <TopicPrerequisites topic={topic} topics={topics} inTab={isPhone} />
+            </TopicTab>
+            <TopicTab name="Resources">
+              <TopicResources topic={topic} inTab={isPhone} />
+            </TopicTab>
           </div>
         </div>
-      </div>
+      </TopicTabs>
     </div>
   );
 }

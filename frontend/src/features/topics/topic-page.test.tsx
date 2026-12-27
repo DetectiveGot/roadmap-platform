@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Dependency, LearningStatus, Topic } from "@/lib/api/topics";
+import { FakeAccount } from "@/lib/fake-account";
 import { OpenBranchesProvider } from "./open-branches";
 import { TopicActionsProvider } from "./topic-actions";
 import { TopicPage } from "./topic-page";
@@ -82,6 +83,9 @@ beforeEach(() => {
       return Response.json({ code: "INTERNAL_ERROR", message: "" }, { status: 500 });
     }
     if (url.endsWith("/topics")) return Response.json(topics);
+    if (url.endsWith("/note")) {
+      return Response.json({ code: "NOT_FOUND", message: "" }, { status: 404 });
+    }
     if (url.endsWith("/resources")) return Response.json(resources);
     if (url.endsWith("/dependencies")) return Response.json(links);
     if (url.endsWith("/availability")) {
@@ -105,15 +109,17 @@ afterEach(() => {
 
 async function open(id: string) {
   render(
-    <DataProvider>
-      <ConfirmationProvider>
-        <OpenBranchesProvider roadmapId="r" selectedId={id}>
-          <TopicActionsProvider roadmapId="r" selectedId={id} onCheckTopics={() => {}}>
-            <TopicPage roadmapId="r" topicId={id} />
-          </TopicActionsProvider>
-        </OpenBranchesProvider>
-      </ConfirmationProvider>
-    </DataProvider>,
+    <FakeAccount>
+      <DataProvider>
+        <ConfirmationProvider>
+          <OpenBranchesProvider roadmapId="r" selectedId={id}>
+            <TopicActionsProvider roadmapId="r" selectedId={id} onCheckTopics={() => {}}>
+              <TopicPage roadmapId="r" topicId={id} />
+            </TopicActionsProvider>
+          </OpenBranchesProvider>
+        </ConfirmationProvider>
+      </DataProvider>
+    </FakeAccount>,
   );
   await screen.findByRole("heading", { name: id, level: 1 });
 }
@@ -214,6 +220,10 @@ test("phones show one tab at a time", async () => {
     },
   ];
   await open("Limits");
+  screen.getByRole("tabpanel", { name: "Notes" });
+  await screen.findByText("No note yet");
+  expect(screen.queryByRole("region", { name: "Needed first" })).toBeNull();
+  openTab("Prerequisites");
   screen.getByRole("tabpanel", { name: "Prerequisites" });
   await (await part("Needed first")).findByRole("link", { name: "Algebra" });
   expect(screen.queryByRole("region", { name: "1 resource" })).toBeNull();
@@ -235,6 +245,7 @@ test("a tab that fails to load can be tried again", async () => {
   phone = true;
   broken = ["/dependencies", "/resources"];
   await open("Limits");
+  openTab("Prerequisites");
   const failed = await part("Prerequisites didn’t load");
   openTab("Resources");
   const resourcesFailed = await part("Resources didn’t load");
@@ -244,6 +255,22 @@ test("a tab that fails to load can be tried again", async () => {
   openTab("Prerequisites");
   fireEvent.click(failed.getByRole("button", { name: "Try again" }));
   await part("Needed first");
+});
+
+test("changing tabs or turning the phone keeps what is being written", async () => {
+  phone = true;
+  await open("Maths");
+  await part("Subtopics");
+  fireEvent.click(await screen.findByRole("button", { name: "Write a note" }));
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox");
+  fireEvent.change(field, { target: { value: "Half a thought" } });
+  openTab("Resources");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  openTab("Notes");
+  phone = false;
+  act(() => listeners.forEach((listener) => listener()));
+  expect(screen.getByRole("textbox")).toBe(field);
+  expect(field.value).toBe("Half a thought");
 });
 
 test("turning a phone sideways keeps an open form", async () => {

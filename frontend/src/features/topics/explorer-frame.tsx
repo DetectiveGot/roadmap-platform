@@ -206,10 +206,11 @@ export function ExplorerFrame({
               {showTopics(inExplorer)}
             </aside>
           )}
-          {/* The key starts each page at the top. */}
+          {/* The key starts each page at the top. `scroll-pt` keeps the cursor out
+              from under the notes' title row, which stays while scrolling. */}
           <main
             key={selectedId ?? "overview"}
-            className="min-w-0 flex-1 rounded-t-xl border-t border-outline bg-panel md:overflow-y-auto md:rounded-xl md:border"
+            className="min-w-0 flex-1 rounded-t-xl border-t border-outline bg-panel md:scroll-pt-36 md:overflow-y-auto md:rounded-xl md:border"
           >
             {loaded ? children : <LoadingPage />}
           </main>

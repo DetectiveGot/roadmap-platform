@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ConfirmationProvider } from "@/components/confirmation";
 import { DataProvider } from "@/lib/api/data-provider";
 import type { Dependency, LearningStatus, Topic } from "@/lib/api/topics";
+import { FakeAccount } from "@/lib/fake-account";
 import { ExplorerFrame } from "./explorer-frame";
 import { OpenBranchesProvider } from "./open-branches";
 import { TopicPage } from "./topic-page";
@@ -85,6 +86,9 @@ beforeEach(() => {
     if (options.method === "GET") {
       if (path === "/roadmaps") return Response.json([roadmap]);
       if (path.endsWith("/topics")) return Response.json(topics);
+      if (path.endsWith("/note")) {
+        return Response.json({ code: "NOT_FOUND", message: "" }, { status: 404 });
+      }
       if (path.endsWith("/resources")) return Response.json([]);
       if (path.endsWith("/dependencies")) return Response.json(links);
       return Response.json(roadmap);
@@ -108,19 +112,21 @@ function App({ first }: { first?: string }) {
     goTo = setTopicId;
   }, []);
   return (
-    <DataProvider>
-      <ConfirmationProvider>
-        <OpenBranchesProvider roadmapId="r" selectedId={topicId}>
-          <ExplorerFrame roadmapId="r" selectedId={topicId} topBar={null}>
-            {topicId ? (
-              <TopicPage roadmapId="r" topicId={topicId} />
-            ) : (
-              <h1>Overview page</h1>
-            )}
-          </ExplorerFrame>
-        </OpenBranchesProvider>
-      </ConfirmationProvider>
-    </DataProvider>
+    <FakeAccount>
+      <DataProvider>
+        <ConfirmationProvider>
+          <OpenBranchesProvider roadmapId="r" selectedId={topicId}>
+            <ExplorerFrame roadmapId="r" selectedId={topicId} topBar={null}>
+              {topicId ? (
+                <TopicPage roadmapId="r" topicId={topicId} />
+              ) : (
+                <h1>Overview page</h1>
+              )}
+            </ExplorerFrame>
+          </OpenBranchesProvider>
+        </ConfirmationProvider>
+      </DataProvider>
+    </FakeAccount>
   );
 }
 
@@ -398,8 +404,12 @@ function dragEvent(name: "dragStart" | "dragOver" | "drop", target: Element) {
   return event;
 }
 async function drag(name: string) {
-  dragEvent("dragStart", row(name)!);
-  await screen.findByText("Drop it on another topic");
+  // The drag starts in a timer. `act` also waits until the page listens for drops.
+  await act(async () => {
+    dragEvent("dragStart", row(name)!);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  screen.getByText("Drop it on another topic");
 }
 
 test("dragging moves at once when no other status changes", async () => {

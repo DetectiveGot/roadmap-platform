@@ -18,7 +18,7 @@ export function DeleteDialog({
 }: {
   title: string;
   /** What is deleted, for the button and messages. */
-  kind: "roadmap" | "topic" | "resource";
+  kind: "roadmap" | "topic" | "resource" | "note";
   busy: boolean;
   error: Error | null;
   onDelete: () => void;
