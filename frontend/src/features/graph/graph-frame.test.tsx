@@ -169,6 +169,7 @@ function Page() {
       }}
       topBar={null}
       accountMenu={null}
+      topicsButton={<button>Topics</button>}
       addTopicButton={<button>Add topic</button>}
       renderStatusMenu={({ status }) => <button>Status: {status}</button>}
       renderBlockedCard={({ title }) => <p>What {title} needs</p>}
@@ -339,6 +340,42 @@ test("on phones, Back closes the details and the topic stays marked", async () =
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(window.location.search).toBe("?topic=Maths");
   expect(await card("Needed for")).toBeDefined();
+});
+
+test("phones show the level above the graph, with a way back up", async () => {
+  isPhone = true;
+  open();
+  expect(await screen.findByRole("heading", { name: "Machine learning" })).toBeDefined();
+  expect(screen.getByText("Top level, 2 topics")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Topics" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: /^Back to/ })).toBeNull();
+  const link = await screen.findByRole("link", { name: "Subtopics of Maths" });
+  expect(link.textContent).toBe("Open subtopics");
+  expect(link.getAttribute("href")).toBe("/roadmaps/r/graph?group=Maths");
+  expect(screen.getByText("1 of 2 learned")).toBeDefined();
+  cleanup();
+
+  topics[0].available = false;
+  unmet = [{ id: "x", title: "Logic", status: null }];
+  open({ group: "Maths" });
+  expect(await screen.findByRole("heading", { name: "Maths" })).toBeDefined();
+  expect(screen.getByText("2 topics")).toBeDefined();
+  expect(
+    await screen.findByText("This group is blocked until Logic is finished"),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Back to Machine learning" }).getAttribute("href"),
+  ).toBe("/roadmaps/r/graph");
+});
+
+test("on phones, a large group says that there is more to see", async () => {
+  isPhone = true;
+  topics = Array.from({ length: 9 }, (_, index) => topic(`T${index}`));
+  links = [];
+  open();
+  expect(
+    await screen.findByText("Top level, 9 topics. Drag to see more."),
+  ).toBeDefined();
 });
 
 test("details opened from an address close without leaving the page", async () => {

@@ -9,6 +9,7 @@ import {
   TopicActionsProvider,
 } from "@/features/topics/topic-actions";
 import { StatusMenu } from "@/features/topics/topic-status";
+import { TopicsButton } from "@/features/topics/topics-sheet";
 import { TopBar } from "../../../top-bar";
 
 export default function GraphPage() {
@@ -20,10 +21,11 @@ export default function GraphPage() {
     group: search.get("group"),
     details: search.get("details"),
   };
+  const selectedId = address.topic ?? address.group ?? undefined;
   return (
     <TopicActionsProvider
       roadmapId={roadmapId}
-      selectedId={address.topic ?? address.group ?? undefined}
+      selectedId={selectedId}
       onCheckTopics={() => router.push(`/roadmaps/${roadmapId}`)}
     >
       <GraphFrame
@@ -31,6 +33,9 @@ export default function GraphPage() {
         address={address}
         topBar={<TopBar />}
         accountMenu={<AccountMenu />}
+        topicsButton={
+          <TopicsButton roadmapId={roadmapId} selectedId={selectedId} />
+        }
         addTopicButton={<AddFirstTopicButton />}
         renderStatusMenu={(topic) => <StatusMenu topic={topic} />}
         renderBlockedCard={(topic, topics) => (

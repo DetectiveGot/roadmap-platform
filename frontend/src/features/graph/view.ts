@@ -13,9 +13,14 @@ export type Screen = {
   width: number;
   height: number;
   margin: { top: number; right: number; bottom: number; left: number };
+  /** Starts at the top instead of in the middle. */
+  startsAtTop?: boolean;
 };
 
-/** Shows every topic, or as many as fit while the icons can still be seen. */
+/**
+ * Shows every topic. If they do not all fit while the icons can still be seen, it
+ * shows the part with the most topics.
+ */
 export function wholeView(graph: Arrangement, screen: Screen): View {
   const { margin } = screen;
   const room = {
@@ -24,14 +29,43 @@ export function wholeView(graph: Arrangement, screen: Screen): View {
   };
   const fits = Math.min(room.width / graph.width, room.height / graph.height);
   const zoom = Math.min(1, Math.max(MIN_ZOOM, fits));
-  // In the middle if there is room. Otherwise it starts at the edge.
-  const place = (start: number, space: number, size: number) =>
-    start + Math.max(0, space - size * zoom) / 2;
+  const busiest = busiestCard(Object.values(graph.positions), {
+    width: room.width / zoom,
+    height: room.height / zoom,
+  });
+  const place = (start: number, space: number, size: number, card: number) => {
+    const unused = space - size * zoom;
+    if (unused >= 0) return start + unused / 2;
+    // The card is in the middle, unless that leaves space beyond the graph's edge.
+    return start + Math.min(0, Math.max(unused, space / 2 - card * zoom));
+  };
   return {
-    x: place(margin.left, room.width, graph.width),
-    y: place(margin.top, room.height, graph.height),
+    x: place(margin.left, room.width, graph.width, busiest.x),
+    y: screen.startsAtTop
+      ? margin.top
+      : place(margin.top, room.height, graph.height, busiest.y),
     zoom,
   };
+}
+
+type Point = { x: number; y: number };
+
+/** The card with the most others around it, in an area of this size. */
+function busiestCard(cards: Point[], area: { width: number; height: number }) {
+  let busiest: Point = { x: 0, y: 0 };
+  let most = 0;
+  for (const card of cards) {
+    const count = cards.filter(
+      ({ x, y }) =>
+        Math.abs(x - card.x) <= area.width / 2 &&
+        Math.abs(y - card.y) <= area.height / 2,
+    ).length;
+    if (count > most) {
+      most = count;
+      busiest = card;
+    }
+  }
+  return busiest;
 }
 
 /** Moves the graph just enough to bring a card between the controls. */
@@ -59,10 +93,13 @@ export function openingView(
   graph: Arrangement,
   cards: Card[],
   screen: Screen,
-  { isSmall, selectedId }: { isSmall: boolean; selectedId: string | undefined },
+  {
+    alwaysWhole,
+    selectedId,
+  }: { alwaysWhole: boolean; selectedId: string | undefined },
 ): View {
   const whole = wholeView(graph, screen);
-  if (isSmall || whole.zoom >= READABLE_ZOOM) return whole;
+  if (alwaysWhole || whole.zoom >= READABLE_ZOOM) return whole;
 
   const placed = cards.map((card) => ({ ...card, ...graph.positions[card.id] }));
   const selected = placed.find(({ id }) => id === selectedId);
@@ -70,6 +107,16 @@ export function openingView(
     return {
       x: screen.width / 2 - (selected.x + selected.width / 2),
       y: screen.height / 2 - (selected.y + selected.height / 2),
+      zoom: 1,
+    };
+  }
+  if (screen.startsAtTop) {
+    const first = placed.reduce((a, b) =>
+      b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a,
+    );
+    return {
+      x: screen.width / 2 - (first.x + first.width / 2),
+      y: screen.margin.top - first.y,
       zoom: 1,
     };
   }

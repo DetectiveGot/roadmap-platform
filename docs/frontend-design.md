@@ -230,7 +230,18 @@ Steps 8 and 9 follow the same rules for topics and resources.
 | 100 topics, browser slowed 4 times | none   | 0.27 s | 0.86 s |
 | 500 topics, browser slowed 4 times | none   | 4.5 s  | 3.0 s  |
 
-Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on a real phone. Step 11 still has to test the finished graph.
+Measured with random graphs in Chrome 159 on an Intel i5-13450HX laptop, not on a real phone.
+
+**The finished graph, measured on 2026-12-27** on the same laptop with a local backend. The time is from clicking "Graph" in the explorer until the first topics show.
+
+| One group                      | Desktop | Phone size, page slowed 4 times |
+| ------------------------------ | ------- | ------------------------------- |
+| 100 topics, 200 dependencies   | 0.13 s  | 0.34 s                          |
+| 500 topics, 1,000 dependencies | 0.81 s  | 1.0 s                           |
+
+- **Selecting a topic** took 28 ms at most on desktop.
+- **Dragging and zooming** stayed at 60 frames a second with about 100 topics on the screen. The longest single frame was 50 ms.
+- **A real phone will be slower with 500 topics in one group.** This slowdown does not reach the background work. The 4.5 s in the first table is a better guess for arranging them there.
 
 - **Arrange in the background** with a Web Worker, so a large group does not freeze the page.
 - **Topics without dependencies go in rows below the others.** Dagre alone stacks them in one tall column.
@@ -299,9 +310,11 @@ Approved on 2026-12-27 with the step 10 designs in Figma. Section 7 has the savi
 Approved on 2026-12-27 with the step 11 designs in Figma.
 
 - **Opening a level:** a small group is shown whole. A large group is too, if its cards can still be read. Otherwise it starts at its first topics, big enough to read. If a topic is selected, it is in the middle.
-- **"Fit view" in a large group** shows topics as small blocks with their status icon. Pointing at one, or reaching it with the keyboard, shows its name. It stops zooming out while the icons are still visible, so a very large group may still need dragging.
+- **"Fit view" in a large group** shows topics as small blocks with their status icon. Pointing at one, or reaching it with the keyboard, shows its name. It stops zooming out while the icons are still visible, so a very large group may still need dragging. Then it shows the part with the most topics.
 - **Card size:** groups of up to 8 topics use the bigger cards, and larger groups use the smaller ones. Long names end in "…".
 - **Direction:** arrows run from left to right. On phones, groups of up to 8 topics run from top to bottom.
+- **On phones, cards stay big enough to tap.** A small group that does not fit opens at its first topic instead of being made smaller.
+- **On phones, the level's name is above the graph**, with a link to the level above it. A blocked group says why there too.
 - **The details** use the same "Blocked" card as the topic page. A topic with subtopics also has an "Open subtopics" button there.
 - **A topic that is not blocked** says "Available" in its details, because FR-24 asks for the availability of every topic.
 - **When the details open on desktop**, a small group moves along to stay in the middle. A large group only moves if the details would cover the selected topic.

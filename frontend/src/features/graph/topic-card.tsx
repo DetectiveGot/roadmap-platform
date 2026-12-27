@@ -13,15 +13,14 @@ import type { Topic } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { isLeaf } from "@/lib/topic-tree";
-import { type CardDetail, cardDetail } from "./card-size";
+import { type CardDetail, type CardKind, cardDetail } from "./card-size";
 import type { Mark } from "./graph-group";
 import { FocusRequest, LevelLink } from "./level-link";
 
 export type TopicCardData = {
   topic: Topic;
-  /** In a small group the cards are bigger and say more. */
-  isSmallGroup: boolean;
-  /** Counts the topics inside it. Only for big cards with subtopics. */
+  kind: CardKind;
+  /** Counts the topics inside it. Not on small cards or without subtopics. */
   learned: { count: number; total: number } | null;
   mark?: Mark;
   /** Tab stops at one card only. The arrow keys move to the others. */
@@ -36,10 +35,10 @@ export function TopicCard({
   sourcePosition = Position.Right,
   targetPosition = Position.Left,
 }: NodeProps<TopicNode>) {
-  const { topic, isSmallGroup, isTabStop = false } = data;
+  const { topic, kind, isTabStop = false } = data;
   // Only draws again when the answer changes, not on every step of zooming.
   const detail = useViewportStore(({ transform }) =>
-    cardDetail(transform[2], isSmallGroup),
+    cardDetail(transform[2], kind !== "small"),
   );
   const [pointedAt, setPointedAt] = useState<NameSide | null>(null);
   const [focused, setFocused] = useState<NameSide | null>(null);
@@ -123,7 +122,7 @@ type ContentProps = TopicCardData & {
 };
 
 function CardContent({ detail, nameSide, ...data }: ContentProps) {
-  const { isSmallGroup, mark } = data;
+  const { kind, mark } = data;
   if (detail === "icon") return <IconCard {...data} nameSide={nameSide} />;
   if (detail === "name") return <NameCard {...data} />;
   return (
@@ -133,7 +132,9 @@ function CardContent({ detail, nameSide, ...data }: ContentProps) {
           {MARK_LABELS[mark]}
         </p>
       )}
-      {isSmallGroup ? <BigCard {...data} /> : <SmallCard {...data} />}
+      {kind === "phone" && <PhoneCard {...data} />}
+      {kind === "big" && <BigCard {...data} />}
+      {kind === "small" && <SmallCard {...data} />}
     </>
   );
 }
@@ -191,6 +192,43 @@ function BigCard(data: TopicCardData) {
   );
 }
 
+/** Has a full row to tap for the subtopics. */
+function PhoneCard(data: TopicCardData) {
+  const { topic, learned, mark } = data;
+  const { title, available, progress } = topic;
+  return (
+    <div
+      className={cn(
+        textCardStyles,
+        "gap-1.5 px-4 py-3.5",
+        learned && "pb-1",
+        learned && available && "bg-raised",
+        mark && markStyles[mark],
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <Title className={cn(learned && !available && "text-sub")}>{title}</Title>
+        {learned && (
+          <span className="text-sm font-medium">{formatPercent(progress)}</span>
+        )}
+      </div>
+      <div className="flex h-5 items-center justify-between gap-2 text-sm">
+        {learned ? (
+          <span className="text-sub">
+            {learned.count} of {learned.total} learned
+          </span>
+        ) : (
+          <Status topic={topic} />
+        )}
+        <span className="text-card-sm">
+          <Availability available={available} />
+        </span>
+      </div>
+      {learned && <SubtopicsLink {...data} />}
+    </div>
+  );
+}
+
 function SmallCard(data: TopicCardData) {
   const { topic, mark } = data;
   return (
@@ -207,8 +245,15 @@ function SmallCard(data: TopicCardData) {
   );
 }
 
+const LINK_STYLES: Record<CardKind, string> = {
+  big: "-my-2 -mr-2 gap-1.5 py-2 pr-2 pl-3",
+  // Small cards only just have room for it beside "100% learned".
+  small: "-my-2 -mr-2 gap-1 py-2 pr-2 pl-1 text-xs",
+  phone: "h-11 justify-between text-sm",
+};
+
 /** Above the button that covers the card, so it can be clicked by itself. */
-function SubtopicsLink({ topic, isSmallGroup, isTabStop }: TopicCardData) {
+function SubtopicsLink({ topic, kind, isTabStop }: TopicCardData) {
   return (
     <LevelLink
       roadmapId={topic.roadmap_id}
@@ -219,19 +264,21 @@ function SubtopicsLink({ topic, isSmallGroup, isTabStop }: TopicCardData) {
       // Otherwise this would also select the topic.
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        "relative z-10 -my-2 -mr-2 flex items-center rounded-md py-2 pr-2 font-semibold text-link",
-        // Small cards only just have room for it beside "100% learned".
-        isSmallGroup ? "gap-1.5 pl-3" : "gap-1 pl-1 text-xs",
+        "relative z-10 flex items-center rounded-md font-semibold text-link",
+        LINK_STYLES[kind],
       )}
     >
-      Subtopics
-      <ChevronRight aria-hidden className="size-3" />
+      {kind === "phone" ? "Open subtopics" : "Subtopics"}
+      <ChevronRight
+        aria-hidden
+        className={kind === "phone" ? "size-4 text-muted" : "size-3"}
+      />
     </LevelLink>
   );
 }
 
 /** Drawn large, because this is only used while everything looks smaller. */
-function NameCard({ topic, isSmallGroup, mark }: TopicCardData) {
+function NameCard({ topic, kind, mark }: TopicCardData) {
   return (
     <div
       className={cn(
@@ -241,7 +288,7 @@ function NameCard({ topic, isSmallGroup, mark }: TopicCardData) {
       )}
     >
       <StatusOrProgressIcon topic={topic} className="size-6" />
-      <Title className={isSmallGroup ? "text-2xl" : "text-lg"}>
+      <Title className={kind === "small" ? "text-lg" : "text-2xl"}>
         {topic.title}
       </Title>
       <BlockedIcon topic={topic} className="size-4.5" />

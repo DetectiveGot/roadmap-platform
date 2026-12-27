@@ -4,32 +4,39 @@ import type { ReactNode } from "react";
 import { Button, buttonStyles } from "@/components/button";
 import { cn } from "@/lib/cn";
 
+/** The same dots as behind the graph. */
+export function Dots() {
+  return (
+    <svg aria-hidden className="absolute inset-0 size-full">
+      <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+        <circle cx="12" cy="12" r="1" className="fill-line" />
+      </pattern>
+      <rect width="100%" height="100%" fill="url(#dots)" />
+    </svg>
+  );
+}
+
 /** What the graph's space shows when there is no graph in it. */
 function Backdrop({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex size-full items-center justify-center px-5">
-      <svg aria-hidden className="absolute inset-0 size-full">
-        <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-          <circle cx="12" cy="12" r="1" className="fill-line" />
-        </pattern>
-        <rect width="100%" height="100%" fill="url(#dots)" />
-      </svg>
+      <Dots />
       {children}
     </div>
   );
 }
 
 export function LoadingGraph() {
-  const card = "h-28 w-62 shrink-0 rounded-lg border border-outline bg-panel";
+  const card = "h-28 w-62 shrink-0 rounded-lg border border-outline bg-panel max-md:h-30 max-md:w-65";
   return (
     <Backdrop>
-      <div className="relative flex flex-col items-center gap-8">
-        <div className="flex gap-24 max-md:flex-col max-md:gap-14">
+      <div className="relative flex flex-col items-center gap-8 max-md:size-full max-md:flex-col-reverse max-md:justify-end max-md:gap-10 max-md:pt-8">
+        <div className="flex gap-24 max-md:flex-col max-md:gap-15">
           <div className={card} />
           <div className={cn(card, "max-lg:hidden")} />
           <div className={cn(card, "max-xl:hidden")} />
         </div>
-        <p role="status" className="font-medium text-sub">
+        <p role="status" className="font-medium text-sub max-md:self-start">
           Arranging topics…
         </p>
       </div>

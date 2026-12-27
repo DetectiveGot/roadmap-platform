@@ -13,7 +13,7 @@ const wide = {
   height: 1000,
 };
 const cards = [card("a"), card("b"), card("c")];
-const large = { isSmall: false, selectedId: undefined };
+const large = { alwaysWhole: false, selectedId: undefined };
 
 test("a graph with room is in the middle at its normal size", () => {
   expect(wholeView({ positions: {}, width: 400, height: 200 }, screen)).toEqual({
@@ -33,8 +33,24 @@ test("a huge graph keeps its icons visible and starts at the edge", () => {
   expect(wholeView(huge, screen)).toEqual({ x: 50, y: 100, zoom: 0.25 });
 });
 
+test("a huge graph shows the part with the most topics, not an empty corner", () => {
+  const positions = {
+    alone: { x: 0, y: 20_000 },
+    a: { x: 30_000, y: 9_000 },
+    b: { x: 30_000, y: 9_200 },
+    c: { x: 39_800, y: 30_000 },
+  };
+  const huge = { positions, width: 40_000, height: 40_000 };
+  // "a" is in the middle of the space between the controls: (550, 400).
+  expect(wholeView(huge, screen)).toEqual({
+    x: 550 - 30_000 * 0.25,
+    y: 400 - 9_000 * 0.25,
+    zoom: 0.25,
+  });
+});
+
 test("a small group opens whole, also with a selected topic", () => {
-  const options = { isSmall: true, selectedId: "c" };
+  const options = { alwaysWhole: true, selectedId: "c" };
   expect(openingView(wide, cards, screen, options)).toEqual(
     wholeView(wide, screen),
   );
@@ -56,8 +72,21 @@ test("a large group opens at its first topic, big enough to read", () => {
   });
 });
 
+test("on a phone, a tall group opens at its top topic, big enough to tap", () => {
+  const phone = { width: 390, height: 640, margin, startsAtTop: true };
+  const tall = {
+    positions: { a: { x: 130, y: 0 }, b: { x: 0, y: 160 }, c: { x: 260, y: 160 } },
+    width: 460,
+    height: 1200,
+  };
+  expect(openingView(tall, cards, phone, large)).toEqual({ x: -35, y: 100, zoom: 1 });
+  // With room for everything, it still starts at the top.
+  const short = { positions: {}, width: 200, height: 100 };
+  expect(openingView(short, [], phone, large)).toEqual({ x: 95, y: 100, zoom: 1 });
+});
+
 test("a large group opens with the selected topic in the middle", () => {
-  const options = { isSmall: false, selectedId: "c" };
+  const options = { alwaysWhole: false, selectedId: "c" };
   expect(openingView(wide, cards, screen, options)).toEqual({
     x: 550 - 3100,
     y: 400 - 50,

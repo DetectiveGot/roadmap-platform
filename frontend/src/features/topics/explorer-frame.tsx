@@ -1,10 +1,8 @@
 "use client";
 
-import { PanelLeft, Plus } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/button";
 import { OutdatedNotice, RoadmapErrorPage } from "@/components/roadmap-error";
-import { Sheet } from "@/components/sheet";
 import { ViewSwitch } from "@/components/view-switch";
 import { isMissing } from "@/lib/api/errors";
 import { useRoadmap } from "@/lib/api/roadmaps";
@@ -12,8 +10,9 @@ import { useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { isPhone } from "@/lib/phone";
 import { setExplorerHidden, useExplorerHidden } from "./explorer-visibility";
-import { TopicActionsProvider, useTopicActions } from "./topic-actions";
+import { TopicActionsProvider } from "./topic-actions";
 import { LoadingTopics, TopicExplorer } from "./topic-explorer";
+import { AddTopicButton, TopicsSheet } from "./topics-sheet";
 
 /**
  * Everything around the overview and topic pages. `children` only shows once the
@@ -65,24 +64,6 @@ export function ExplorerFrame({
     );
   }
 
-  // On a phone the topics are in the sheet, which covers the page.
-  const inSheet = {
-    canDrag: false,
-    onNavigate: () => setSheetOpen(false),
-  };
-  const inExplorer = { canDrag: true };
-  const showTopics = (options: typeof inSheet | typeof inExplorer) =>
-    loaded ? (
-      <TopicExplorer
-        roadmapId={roadmapId}
-        topics={topics.data}
-        selectedId={selectedId}
-        {...options}
-      />
-    ) : (
-      <LoadingTopics />
-    );
-
   function showExplorer() {
     if (isPhone()) setSheetOpen(true);
     else setExplorerHidden(false);
@@ -97,30 +78,12 @@ export function ExplorerFrame({
       <div className="flex min-h-dvh flex-col md:h-dvh">
         {topBar}
         <div className="flex h-15 shrink-0 items-center justify-between gap-4 px-3.5 pb-2 md:h-12 md:pr-4 md:pl-6">
-          <Sheet
-            title="Topics"
+          <TopicsSheet
+            roadmapId={roadmapId}
+            selectedId={selectedId}
             open={sheetOpen}
             onOpenChange={setSheetOpen}
-            action={
-              loaded && (
-                <AddTopicButton
-                  className="text-link"
-                  onOpen={() => setSheetOpen(false)}
-                />
-              )
-            }
-            trigger={
-              <Button
-                variant="secondary"
-                className="h-11 border border-outline bg-panel md:hidden"
-              >
-                <PanelLeft aria-hidden className="size-4" />
-                Topics
-              </Button>
-            }
-          >
-            {showTopics(inSheet)}
-          </Sheet>
+          />
           <div className="flex min-w-0 items-center gap-3 max-md:hidden">
             <button
               ref={toggleButton}
@@ -177,7 +140,16 @@ export function ExplorerFrame({
                 <p className="text-muted">Topics</p>
                 {loaded && <AddTopicButton icon />}
               </div>
-              {showTopics(inExplorer)}
+              {loaded ? (
+                <TopicExplorer
+                  roadmapId={roadmapId}
+                  topics={topics.data}
+                  selectedId={selectedId}
+                  canDrag
+                />
+              ) : (
+                <LoadingTopics />
+              )}
             </aside>
           )}
           {/* The key starts each page at the top. `scroll-pt` keeps the cursor out
@@ -191,36 +163,6 @@ export function ExplorerFrame({
         </div>
       </div>
     </TopicActionsProvider>
-  );
-}
-
-function AddTopicButton({
-  icon = false,
-  className,
-  onOpen,
-}: {
-  icon?: boolean;
-  className?: string;
-  /** Runs first, to get anything out of the way of the dialog. */
-  onOpen?: () => void;
-}) {
-  const { add } = useTopicActions();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        onOpen?.();
-        add(null);
-      }}
-      // The negative margin keeps the tap area from taking up space.
-      className={cn(
-        "-m-2 flex h-11 cursor-pointer items-center gap-1.5 rounded-md p-2 text-sm font-medium md:h-9",
-        className,
-      )}
-    >
-      {icon && <Plus aria-hidden className="size-3.5" />}
-      Add topic
-    </button>
   );
 }
 

@@ -25,9 +25,9 @@ import { countStatuses, descendantsOf, isLeaf } from "@/lib/topic-tree";
 import type { ArrangeInput, Arrangement } from "./arrange";
 import { firstCard, isArrowKey, nextCard, type PlacedCard } from "./card-keys";
 import {
-  cardHeight,
-  cardLayout,
-  isSmallGroup,
+  CARD_SIZES,
+  type CardKind,
+  cardKind,
   MAX_ZOOM,
   MIN_ZOOM,
 } from "./card-size";
@@ -45,7 +45,7 @@ const nodeTypes = { topic: TopicCard };
 const DESKTOP_MARGIN = { top: 88, right: 40, bottom: 80, left: 40 };
 /** The message about a blocked group takes up more space at the top. */
 const BLOCKED_MARGIN = { ...DESKTOP_MARGIN, top: 140 };
-const PHONE_MARGIN = { top: 24, right: 20, bottom: 88, left: 20 };
+const PHONE_MARGIN = { top: 20, right: 20, bottom: 88, left: 20 };
 
 /** One group of topics, with arrows from each topic to the ones that need it. */
 export function GraphCanvas({
@@ -61,16 +61,16 @@ export function GraphCanvas({
   onSelect: (topicId: string) => void;
 }) {
   const isPhone = useIsPhone();
-  const isSmall = isSmallGroup(group.topics.length);
-  const { width, stepGap } = cardLayout(isSmall);
+  const kind = cardKind(group.topics.length, isPhone);
+  const { width, height, parentHeight, stepGap } = CARD_SIZES[kind];
   const input: ArrangeInput = {
     cards: group.topics.map((topic) => ({
       id: topic.id,
       width,
-      height: cardHeight(isSmall, !isLeaf(topic)),
+      height: isLeaf(topic) ? height : parentHeight,
     })),
     arrows: group.links.map((link) => [link.prerequisite_id, link.dependent_id]),
-    direction: isPhone && isSmall ? "down" : "right",
+    direction: kind === "phone" ? "down" : "right",
     stepGap,
   };
   const arrangement = useArrangement(input);
@@ -80,6 +80,7 @@ export function GraphCanvas({
       <ArrangedGraph
         input={input}
         arrangement={arrangement.data}
+        kind={kind}
         isPhone={isPhone}
         group={group}
         topics={topics}
@@ -102,6 +103,7 @@ export function GraphCanvas({
 function ArrangedGraph({
   input,
   arrangement,
+  kind,
   isPhone,
   group,
   topics,
@@ -109,6 +111,7 @@ function ArrangedGraph({
 }: {
   input: ArrangeInput;
   arrangement: Arrangement;
+  kind: CardKind;
   isPhone: boolean;
   group: GraphGroup;
   topics: Topic[];
@@ -117,11 +120,11 @@ function ArrangedGraph({
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const flow = useRef<ReactFlowInstance<TopicNode, Edge> | null>(null);
   const requestRef = useContext(FocusRequest);
-  const isSmall = isSmallGroup(group.topics.length);
+  const isSmall = kind !== "small";
   const { direction } = input;
   const nodes = useMemo(
-    () => toNodes(group.topics, topics, arrangement, direction),
-    [group.topics, topics, arrangement, direction],
+    () => toNodes(group.topics, topics, arrangement, kind),
+    [group.topics, topics, arrangement, kind],
   );
   const edges = useMemo(() => toEdges(group.links), [group.links]);
   const selectedId = group.selected?.id;
@@ -149,6 +152,7 @@ function ArrangedGraph({
       : group.parent?.available === false
         ? BLOCKED_MARGIN
         : DESKTOP_MARGIN,
+    startsAtTop: kind === "phone",
   });
 
   function moveWithKeys(event: KeyboardEvent<HTMLDivElement>) {
@@ -206,7 +210,8 @@ function ArrangedGraph({
             arrangement,
             input.cards,
             screenOf(element),
-            { isSmall, selectedId },
+            // On phones, that would make the cards too small to tap.
+            { alwaysWhole: kind === "big", selectedId },
           )}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
@@ -248,16 +253,16 @@ function toNodes(
   members: Topic[],
   topics: Topic[],
   { positions }: Arrangement,
-  direction: ArrangeInput["direction"],
+  kind: CardKind,
 ): TopicNode[] {
-  const isSmall = isSmallGroup(members.length);
-  const { width } = cardLayout(isSmall);
+  const size = CARD_SIZES[kind];
+  const { width } = size;
   return members.map((topic) => {
-    const height = cardHeight(isSmall, !isLeaf(topic));
+    const height = isLeaf(topic) ? size.height : size.parentHeight;
     const middle = { x: width / 2, y: height / 2 };
     // Arrows start at one side of a card and end at the opposite side.
     const [start, end] =
-      direction === "right"
+      kind !== "phone"
         ? [
             { x: width, y: middle.y, position: Position.Right },
             { x: 0, y: middle.y, position: Position.Left },
@@ -282,8 +287,9 @@ function toNodes(
       ],
       data: {
         topic,
-        isSmallGroup: isSmall,
-        learned: isSmall && !isLeaf(topic) ? countLearned(topics, topic) : null,
+        kind,
+        learned:
+          kind !== "small" && !isLeaf(topic) ? countLearned(topics, topic) : null,
       },
     };
   });

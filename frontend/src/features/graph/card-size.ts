@@ -3,17 +3,21 @@ const SMALL_GROUP = 8;
 
 export const isSmallGroup = (topicCount: number) => topicCount <= SMALL_GROUP;
 
-/** Sizes of the cards in pixels, and of the space between two steps. */
-const BIG = { width: 248, stepGap: 96 };
-const SMALL = { width: 196, stepGap: 68 };
-const BIG_PARENT_HEIGHT = 112;
-const HEIGHT = 72;
+/** Small groups have big cards. On phones those are easier to tap. */
+export type CardKind = "small" | "big" | "phone";
 
-export const cardLayout = (isSmall: boolean) => (isSmall ? BIG : SMALL);
+export const cardKind = (topicCount: number, isPhone: boolean): CardKind =>
+  !isSmallGroup(topicCount) ? "small" : isPhone ? "phone" : "big";
 
-/** Only big cards of topics with subtopics need the extra row. */
-export const cardHeight = (isSmall: boolean, hasSubtopics: boolean) =>
-  isSmall && hasSubtopics ? BIG_PARENT_HEIGHT : HEIGHT;
+/**
+ * Sizes in pixels. `parentHeight` is for topics with subtopics, and `stepGap` is
+ * the space between two steps.
+ */
+export const CARD_SIZES = {
+  small: { width: 196, height: 72, parentHeight: 72, stepGap: 68 },
+  big: { width: 248, height: 72, parentHeight: 112, stepGap: 96 },
+  phone: { width: 262, height: 80, parentHeight: 120, stepGap: 60 },
+};
 
 export const MAX_ZOOM = 1.5;
 /** Any smaller, and the status icons are too small to see. */

@@ -21,6 +21,7 @@ import { GraphCanvas } from "./graph-canvas";
 import { findGroup } from "./graph-group";
 import { EmptyGraph, LoadingGraph, MissingTopic } from "./graph-messages";
 import { FocusRequest, LevelLink } from "./level-link";
+import { PhoneHeading } from "./phone-heading";
 import { cardButtonId } from "./topic-card";
 import { DetailsPanel, DetailsScreen } from "./topic-details";
 import { useMismatch } from "./use-mismatch";
@@ -32,6 +33,7 @@ export function GraphFrame({
   address,
   topBar,
   accountMenu,
+  topicsButton,
   addTopicButton,
   renderStatusMenu,
   renderBlockedCard,
@@ -42,6 +44,8 @@ export function GraphFrame({
   topBar: ReactNode;
   // Accounts and topics are other features, so the page puts these in.
   accountMenu: ReactNode;
+  /** Opens the list of topics on phones. */
+  topicsButton: ReactNode;
   addTopicButton: ReactNode;
   renderStatusMenu: (topic: Topic & { status: LearningStatus }) => ReactNode;
   renderBlockedCard: (topic: Topic, topics: Topic[]) => ReactNode;
@@ -115,7 +119,11 @@ export function GraphFrame({
     ? [...ancestorsOf(topics.data ?? [], group.parent.id), group.parent]
     : [];
 
-  // Phones get their own layout in the next part.
+  const levels = [
+    { id: null, title: roadmap.data?.title ?? "" },
+    ...parents.map(({ id, title }) => ({ id, title })),
+  ];
+  // On phones this message is part of the heading.
   const blockedParent =
     !isPhone && group?.parent?.available === false ? group.parent : null;
 
@@ -150,7 +158,8 @@ export function GraphFrame({
       {isPhone ? (
         <>
           {topBar}
-          <div className="flex h-15 shrink-0 items-center justify-end px-3.5 pb-2">
+          <div className="flex h-15 shrink-0 items-center justify-between gap-4 px-3.5 pb-2">
+            {topicsButton}
             {viewSwitch}
           </div>
         </>
@@ -159,10 +168,7 @@ export function GraphFrame({
         <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-4 *:pointer-events-auto">
           <Location
             roadmapId={roadmapId}
-            levels={[
-              { id: null, title: roadmap.data?.title },
-              ...parents.map(({ id, title }) => ({ id, title })),
-            ]}
+            levels={levels}
           />
           <div className="flex shrink-0 items-center gap-2.5">
             {viewSwitch}
@@ -180,8 +186,8 @@ export function GraphFrame({
         {loaded && (error || mismatched) && (
           <div
             className={cn(
-              "absolute inset-x-4 top-32 z-10 mx-auto max-w-130",
-              !blockedParent && "md:top-20",
+              "max-md:px-3.5 max-md:pb-3 md:absolute md:inset-x-4 md:z-10 md:mx-auto md:max-w-130",
+              blockedParent ? "md:top-32" : "md:top-20",
             )}
           >
             <OutdatedNotice
@@ -192,6 +198,14 @@ export function GraphFrame({
           </div>
         )}
       </div>
+      {isPhone && loaded && group && group.topics.length > 0 && (
+        <PhoneHeading
+          roadmapId={roadmapId}
+          group={group}
+          title={levels.at(-1)?.title ?? ""}
+          levelAbove={levels.at(-2) ?? null}
+        />
+      )}
       <main className="min-h-0 flex-1">
         <h1 className="sr-only">
           {roadmap.data ? `Graph of ${roadmap.data.title}` : "Graph"}
@@ -217,7 +231,7 @@ function Location({
 }: {
   roadmapId: string;
   /** From the top level, whose ID is `null`, to the one on the screen. */
-  levels: { id: string | null; title: string | undefined }[];
+  levels: { id: string | null; title: string }[];
 }) {
   return (
     <nav
