@@ -1,5 +1,5 @@
 import { ChevronDown, CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button, buttonStyles } from "@/components/button";
 import {
   Menu,
@@ -32,7 +32,9 @@ const CHOICES: LearningStatus[] = [
 /** The row under the title: the status or progress, and the "⋯" menu. */
 export function TopicStatus({ topic, topics }: { topic: Topic; topics: Topic[] }) {
   return isLeaf(topic) ? (
-    <OwnStatus topic={topic} topics={topics} />
+    <StatusMenu topic={topic}>
+      <TopicMenu topic={topic} topics={topics} />
+    </StatusMenu>
   ) : (
     <div className="flex items-center gap-3 md:gap-4">
       <DerivedProgress topic={topic} topics={topics} />
@@ -41,12 +43,14 @@ export function TopicStatus({ topic, topics }: { topic: Topic; topics: Topic[] }
   );
 }
 
-function OwnStatus({
+/** Shows and changes the status of a topic without subtopics. */
+export function StatusMenu({
   topic,
-  topics,
+  children,
 }: {
   topic: Topic & { status: LearningStatus };
-  topics: Topic[];
+  /** Shown beside the button. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const { mutate, isPending, error, variables } = useChangeStatus(topic);
@@ -114,7 +118,7 @@ function OwnStatus({
             </MenuChoices>
           </MenuContent>
         </Menu>
-        <TopicMenu topic={topic} topics={topics} />
+        {children}
       </div>
       {failed && !isPending && (
         <div

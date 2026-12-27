@@ -1,19 +1,18 @@
 "use client";
 
-import { PanelLeft, Plus } from "lucide-react";
-import Link from "next/link";
+import { PanelLeft } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button, buttonStyles } from "@/components/button";
-import { ErrorMessage, Notice } from "@/components/message";
-import { Sheet } from "@/components/sheet";
-import { errorMessage, isMissing, isUnconfirmed } from "@/lib/api/errors";
+import { OutdatedNotice, RoadmapErrorPage } from "@/components/roadmap-error";
+import { ViewSwitch } from "@/components/view-switch";
+import { isMissing } from "@/lib/api/errors";
 import { useRoadmap } from "@/lib/api/roadmaps";
 import { useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
 import { isPhone } from "@/lib/phone";
 import { setExplorerHidden, useExplorerHidden } from "./explorer-visibility";
-import { TopicActionsProvider, useTopicActions } from "./topic-actions";
+import { TopicActionsProvider } from "./topic-actions";
 import { LoadingTopics, TopicExplorer } from "./topic-explorer";
+import { AddTopicButton, TopicsSheet } from "./topics-sheet";
 
 /**
  * Everything around the overview and topic pages. `children` only shows once the
@@ -53,51 +52,17 @@ export function ExplorerFrame({
   const error = failed[0]?.error;
   const retry = () => failed.forEach((query) => void query.refetch());
 
-  // This also replaces old data: the roadmap is certainly gone.
-  if (failed.some((query) => isMissing(query.error))) {
+  // A roadmap that is certainly gone also replaces the old data.
+  const missing = failed.find((query) => isMissing(query.error));
+  if (missing || (error && !loaded)) {
     return (
-      <MessagePage topBar={topBar}>
-        <ErrorMessage
-          title="This page isn’t available"
-          description="It may have been deleted, or it belongs to another account."
-        >
-          <Link href="/" className={buttonStyles()}>
-            Go to my roadmaps
-          </Link>
-        </ErrorMessage>
-      </MessagePage>
-    );
-  }
-  if (error && !loaded) {
-    return (
-      <MessagePage topBar={topBar}>
-        <ErrorMessage
-          title="This roadmap didn’t load"
-          description={errorMessage(error)}
-        >
-          <Button onClick={retry}>Try again</Button>
-        </ErrorMessage>
-      </MessagePage>
-    );
-  }
-
-  // On a phone the topics are in the sheet, which covers the page.
-  const inSheet = {
-    canDrag: false,
-    onNavigate: () => setSheetOpen(false),
-  };
-  const inExplorer = { canDrag: true };
-  const showTopics = (options: typeof inSheet | typeof inExplorer) =>
-    loaded ? (
-      <TopicExplorer
-        roadmapId={roadmapId}
-        topics={topics.data}
-        selectedId={selectedId}
-        {...options}
+      <RoadmapErrorPage
+        topBar={topBar}
+        error={missing?.error ?? error}
+        onRetry={retry}
       />
-    ) : (
-      <LoadingTopics />
     );
+  }
 
   function showExplorer() {
     if (isPhone()) setSheetOpen(true);
@@ -113,30 +78,12 @@ export function ExplorerFrame({
       <div className="flex min-h-dvh flex-col md:h-dvh">
         {topBar}
         <div className="flex h-15 shrink-0 items-center justify-between gap-4 px-3.5 pb-2 md:h-12 md:pr-4 md:pl-6">
-          <Sheet
-            title="Topics"
+          <TopicsSheet
+            roadmapId={roadmapId}
+            selectedId={selectedId}
             open={sheetOpen}
             onOpenChange={setSheetOpen}
-            action={
-              loaded && (
-                <AddTopicButton
-                  className="text-link"
-                  onOpen={() => setSheetOpen(false)}
-                />
-              )
-            }
-            trigger={
-              <Button
-                variant="secondary"
-                className="h-11 border border-outline bg-panel md:hidden"
-              >
-                <PanelLeft aria-hidden className="size-4" />
-                Topics
-              </Button>
-            }
-          >
-            {showTopics(inSheet)}
-          </Sheet>
+          />
           <div className="flex min-w-0 items-center gap-3 max-md:hidden">
             <button
               ref={toggleButton}
@@ -163,32 +110,22 @@ export function ExplorerFrame({
               <div className="h-4 w-33 rounded-md bg-raised" />
             )}
           </div>
-          <ViewSwitch roadmapId={roadmapId} selectedId={selectedId} />
+          <ViewSwitch
+            current="explorer"
+            roadmapId={roadmapId}
+            selectedId={selectedId}
+          />
         </div>
 
         {/* Always present, because screen readers only announce changes inside it. */}
         <div role="status" className="contents">
           {loaded && error && (
             <div className="px-3.5 pb-3 md:px-4">
-              <Notice
-                role="none"
-                title="This roadmap may be out of date"
-                description={
-                  isUnconfirmed(error)
-                    ? "Check your connection, then try again."
-                    : errorMessage(error)
-                }
-                className="items-center border border-outline bg-panel"
-              >
-                <Button
-                  variant="secondary"
-                  className="h-11 md:h-10"
-                  disabled={failed.some(({ isFetching }) => isFetching)}
-                  onClick={retry}
-                >
-                  Try again
-                </Button>
-              </Notice>
+              <OutdatedNotice
+                error={error}
+                isRetrying={failed.some(({ isFetching }) => isFetching)}
+                onRetry={retry}
+              />
             </div>
           )}
         </div>
@@ -203,7 +140,16 @@ export function ExplorerFrame({
                 <p className="text-muted">Topics</p>
                 {loaded && <AddTopicButton icon />}
               </div>
-              {showTopics(inExplorer)}
+              {loaded ? (
+                <TopicExplorer
+                  roadmapId={roadmapId}
+                  topics={topics.data}
+                  selectedId={selectedId}
+                  canDrag
+                />
+              ) : (
+                <LoadingTopics />
+              )}
             </aside>
           )}
           {/* The key starts each page at the top. `scroll-pt` keeps the cursor out
@@ -217,81 +163,6 @@ export function ExplorerFrame({
         </div>
       </div>
     </TopicActionsProvider>
-  );
-}
-
-function AddTopicButton({
-  icon = false,
-  className,
-  onOpen,
-}: {
-  icon?: boolean;
-  className?: string;
-  /** Runs first, to get anything out of the way of the dialog. */
-  onOpen?: () => void;
-}) {
-  const { add } = useTopicActions();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        onOpen?.();
-        add(null);
-      }}
-      // The negative margin keeps the tap area from taking up space.
-      className={cn(
-        "-m-2 flex h-11 cursor-pointer items-center gap-1.5 rounded-md p-2 text-sm font-medium md:h-9",
-        className,
-      )}
-    >
-      {icon && <Plus aria-hidden className="size-3.5" />}
-      Add topic
-    </button>
-  );
-}
-
-function MessagePage({
-  topBar,
-  children,
-}: {
-  topBar: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      {topBar}
-      <main className="mx-auto max-w-4xl px-4 py-5 sm:py-10">{children}</main>
-    </>
-  );
-}
-
-function ViewSwitch({
-  roadmapId,
-  selectedId,
-}: {
-  roadmapId: string;
-  selectedId: string | undefined;
-}) {
-  const itemStyles =
-    "flex h-9 items-center rounded-md px-3.5 text-sm md:h-8 md:px-4";
-  return (
-    <nav
-      aria-label="View"
-      className="flex shrink-0 gap-1 rounded-lg border border-outline bg-panel p-1"
-    >
-      <span
-        aria-current="true"
-        className={cn(itemStyles, "bg-raised font-semibold")}
-      >
-        Explorer
-      </span>
-      <Link
-        href={`/roadmaps/${roadmapId}/graph${selectedId ? `?topic=${selectedId}` : ""}`}
-        className={cn(itemStyles, "font-medium text-sub")}
-      >
-        Graph
-      </Link>
-    </nav>
   );
 }
 

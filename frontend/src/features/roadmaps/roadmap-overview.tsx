@@ -11,7 +11,7 @@ import { STATUS_LABELS, StatusIcon } from "@/components/status-icon";
 import { type Roadmap, useRoadmap } from "@/lib/api/roadmaps";
 import { type Topic, useAvailability, useTopics } from "@/lib/api/topics";
 import { cn } from "@/lib/cn";
-import { formatPercent } from "@/lib/format";
+import { formatPercent, listNames } from "@/lib/format";
 import { blockedTopics, isLeaf, readyToStudy } from "@/lib/topic-tree";
 import { DeleteRoadmapDialog, EditRoadmapDialog } from "./roadmap-dialogs";
 import { RoadmapMenu } from "./roadmap-menu";
@@ -243,11 +243,7 @@ function BlockedReason({
 
 /** "Needs A", "Needs A and B", or "Needs A, B and 2 more". */
 export function describeNeeds(titles: string[]) {
-  const [first, second, ...others] = titles;
-  if (!first) return null;
-  if (!second) return `Needs ${first}`;
-  if (others.length === 0) return `Needs ${first} and ${second}`;
-  return `Needs ${first}, ${second} and ${others.length} more`;
+  return titles.length === 0 ? null : `Needs ${listNames(titles)}`;
 }
 
 const isSkipped = (topic: Topic) => topic.status === "skipped";
