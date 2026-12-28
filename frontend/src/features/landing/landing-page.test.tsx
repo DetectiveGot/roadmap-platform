@@ -1,12 +1,40 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GOOGLE_SIGN_IN_URL } from "@/lib/api/session";
 import { readRoadmapList } from "@/lib/roadmap-list";
 import { EXAMPLE_LIST } from "./example-list";
 import { LandingPage } from "./landing-page";
 
-afterEach(cleanup);
+let answer: () => Promise<Response>;
+const signedIn = async () => new Response('{"id":"1"}');
+const signedOut = async () =>
+  new Response('{"code":"UNAUTHORIZED"}', { status: 401 });
+const offline = () => Promise.reject(new TypeError("Failed to fetch"));
+
+beforeEach(() => {
+  answer = signedOut;
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return answer();
+    }),
+  );
+  // jsdom has no Web Locks. request.test.ts covers how they are used.
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: (_name: string, _options: object, task: () => unknown) => task(),
+    },
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 function open(address: string) {
   window.history.replaceState(null, "", address);
@@ -18,8 +46,17 @@ function open(address: string) {
   );
 }
 
-test("every button starts Google sign-in", () => {
+/** Lets the page hear every answer. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve)));
+
+test.each([
+  ["a visitor", signedOut],
+  ["anyone while the server can't be reached", offline],
+])("every button starts Google sign-in for %s", async (_who, reply) => {
+  answer = reply;
   open("/");
+  await settle();
+  expect(fetch).toHaveBeenCalled();
   const links = screen.getAllByRole("link");
   expect(links.map((link) => link.textContent)).toEqual([
     "Sign in",
@@ -33,13 +70,30 @@ test("every button starts Google sign-in", () => {
 
 test.each(["cancelled", "failed"])(
   "explains a %s Google sign-in once",
-  (reason) => {
+  async (reason) => {
     open(`/?auth_error=${reason}`);
+    await settle();
     expect(screen.getByRole("alert").textContent).toContain("didn’t finish");
     // Gone after a reload.
     expect(window.location.search).toBe("");
   },
 );
+
+test("every button opens the roadmaps of someone already signed in", async () => {
+  answer = signedIn;
+  open("/?auth_error=failed");
+  await screen.findAllByText("Open my roadmaps");
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "Open my roadmaps",
+    "Open my roadmaps",
+    "Open my roadmaps",
+  ]);
+  for (const link of links)
+    expect(link.getAttribute("href")).toBe("/roadmaps");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(window.location.search).toBe("");
+});
 
 test("the example list makes the roadmap in the picture", () => {
   const { title, topics, problems } = readRoadmapList(EXAMPLE_LIST);

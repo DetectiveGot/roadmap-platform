@@ -1,43 +1,36 @@
-import { buttonStyles } from "@/components/button";
 import { Dots } from "@/components/dots";
-import { GOOGLE_SIGN_IN_URL } from "@/lib/api/session";
-import { cn } from "@/lib/cn";
 import { EXAMPLE_LIST } from "./example-list";
 import { ExampleRoadmap } from "./example-roadmap";
 import { ExampleTopic } from "./example-topic";
 import { SignInError } from "./sign-in-error";
+import { SignedInCheck } from "./signed-in";
+import { HeaderLink, StartLink } from "./start-links";
 
 /** Explains the app to anyone who opens the site. */
 export function LandingPage() {
   return (
-    <div className="relative">
-      <div className="absolute inset-x-0 top-0 h-219">
-        <Dots />
+    <SignedInCheck>
+      <div className="relative">
+        <div className="absolute inset-x-0 top-0 h-219">
+          <Dots />
+        </div>
+        <div className="relative mx-auto max-w-310 px-5 pt-3 md:pt-5">
+          <header className="flex h-11 items-center justify-between md:h-10">
+            <p className="text-lg font-semibold text-brand">Roadmap</p>
+            <HeaderLink />
+          </header>
+          <main>
+            <Introduction />
+            <Notes />
+            <FromList />
+            <LastStep />
+          </main>
+          <footer className="pt-18 pb-10 md:pt-35 md:pb-13">
+            <p className="text-sm font-semibold text-brand">Roadmap</p>
+          </footer>
+        </div>
       </div>
-      <div className="relative mx-auto max-w-310 px-5">
-        <header className="flex items-center justify-between pt-3 md:pt-5">
-          <p className="text-lg font-semibold text-brand">Roadmap</p>
-          <a
-            href={GOOGLE_SIGN_IN_URL}
-            className={cn(
-              buttonStyles({ variant: "secondary" }),
-              "border border-outline max-md:h-11",
-            )}
-          >
-            Sign in
-          </a>
-        </header>
-        <main>
-          <Introduction />
-          <Notes />
-          <FromList />
-          <LastStep />
-        </main>
-        <footer className="pt-18 pb-10 md:pt-35 md:pb-13">
-          <p className="text-sm font-semibold text-brand">Roadmap</p>
-        </footer>
-      </div>
-    </div>
+    </SignedInCheck>
   );
 }
 
@@ -52,7 +45,7 @@ function Introduction() {
         notes beside them.
       </p>
       <SignInError />
-      <SignInLink />
+      <StartLink />
       <div className="mt-14 lg:mt-33">
         <ExampleRoadmap />
       </div>
@@ -111,18 +104,7 @@ function LastStep() {
       <h2 className="mb-6 text-5xl font-semibold tracking-heading md:mb-9 md:text-closing">
         What do you want to learn?
       </h2>
-      <SignInLink />
+      <StartLink />
     </section>
-  );
-}
-
-function SignInLink() {
-  return (
-    <a
-      href={GOOGLE_SIGN_IN_URL}
-      className={cn(buttonStyles(), "h-12 max-md:w-full md:w-55")}
-    >
-      Continue with Google
-    </a>
   );
 }

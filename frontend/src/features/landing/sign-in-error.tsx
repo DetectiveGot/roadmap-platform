@@ -2,6 +2,7 @@
 
 import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSignedIn } from "./signed-in";
 
 /**
  * The backend returns here with ?auth_error=... when Google sign-in failed or
@@ -17,8 +18,9 @@ function takeSignInError() {
   return failed;
 }
 
-/** Says that Google sign-in did not finish. Otherwise shows nothing. */
+/** Says that Google sign-in did not finish, unless it no longer matters. */
 export function SignInError() {
+  const signedIn = useSignedIn();
   const [failed, setFailed] = useState(false);
 
   // The page is built ahead of time, so only the browser knows the address.
@@ -27,7 +29,7 @@ export function SignInError() {
     if (takeSignInError()) setFailed(true);
   }, []);
 
-  if (!failed) return null;
+  if (!failed || signedIn) return null;
   return (
     <p
       role="alert"
