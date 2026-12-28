@@ -13,7 +13,6 @@ import (
 	"time"
 
 	authhttp "github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/http"
-	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/memory"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/token"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
 	"github.com/gofiber/fiber/v3"
@@ -50,7 +49,7 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 			users := NewUserRepository(pool)
 			service := application.NewSessionService(NewAuthSessionRepository(pool), testAccessTokenManager(t), token.NewRefreshTokenManager())
 			provider := &callbackProvider{identity: identity}
-			login := application.NewGoogleLoginService(provider, memory.NewOAuthSessionStore(), service, NewLoginTransaction(pool))
+			login := application.NewGoogleLoginService(provider, NewOAuthSessionRepository(pool), service, NewLoginTransaction(pool))
 			handler := authhttp.NewHandler(login, service, application.NewService(users), authhttp.Config{
 				RoadmapURL: tt.roadmapURL, FrontendOrigin: tt.origin,
 				CookieSameSite: tt.sameSite, SecureCookies: tt.secure,

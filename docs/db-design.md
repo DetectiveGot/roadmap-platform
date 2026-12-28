@@ -31,6 +31,7 @@ Roadmap and topic metadata updates merge only supplied fields after acquiring th
 | users              | User accounts and Google identities        |
 | auth_sessions      | Authentication session management          |
 | refresh_tokens     | Refresh token storage and rotation history |
+| oauth_sessions     | Google sign-ins that are not finished yet  |
 | roadmaps           | User-owned learning roadmaps               |
 | topics             | Hierarchical topics and learning statuses  |
 | dependencies       | Directed prerequisite relationships        |
@@ -47,6 +48,7 @@ Roadmap and topic metadata updates merge only supplied fields after acquiring th
 - Refresh tokens are stored as hashes rather than plaintext.
 - Consumed refresh tokens are retained as needed for reuse detection.
 - JWT access tokens are not individually stored in the database.
+- An unfinished Google sign-in is stored for five minutes, so any running copy of the backend can finish it. It is found and deleted in one statement, so it can be used only once. A wrong state does not delete it. Starting a new sign-in deletes the expired ones.
 - Every protected access checks the corresponding session's user, expiration and revocation state.
 - Refresh token rotation and refresh-authenticated logout lock the session row before the refresh token row. Reuse of a consumed refresh token revokes the session.
 
