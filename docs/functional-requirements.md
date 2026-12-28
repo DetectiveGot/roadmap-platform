@@ -43,7 +43,19 @@ The platform enables users to organize, manage, and track their self-directed le
 - Users can create multiple personal roadmaps.
 - A roadmap requires a title.
 - A description is optional.
-- Newly created roadmaps contain no topics.
+- Roadmaps created this way contain no topics. FR-25 describes creating one with its topics.
+
+### FR-25: Create Roadmap from a List
+
+Added after the MVP. Approved on 2026-12-28.
+
+- Users can write or paste a text list that describes a whole roadmap, and create it in one go.
+- The list can contain the roadmap's title and description, topics with descriptions, subtopics, and prerequisites between topics in the same group. It cannot contain links, notes or learning statuses.
+- Before anything is created, users see the topics the list makes and any problems in it. A list with problems cannot be created.
+- The rules for hierarchy (FR-08) and dependencies (FR-10) also apply to lists.
+- The roadmap is created completely or not at all.
+- One list can contain at most 500 topics and 1,000 dependencies.
+- Users can copy a prompt that asks an external AI chat to write the list. The platform itself does not connect to an AI.
 
 ### FR-05: View Roadmaps
 

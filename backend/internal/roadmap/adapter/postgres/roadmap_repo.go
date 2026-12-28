@@ -201,3 +201,79 @@ func (r *RoadmapRepository) DeleteRoadmap(
 	`
 	return scanRoadmap(r.pool.QueryRow(ctx, query, roadmapID, userID))
 }
+
+func (r * RoadmapRepository) CreateFromList(
+	ctx context.Context,
+	userID uuid.UUID,
+	roadmap domain.Roadmap,
+	topics []domain.Topic,
+	dependencies []domain.Dependency,
+) (domain.Roadmap, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	defer tx.Rollback(ctx)
+	query := `
+		INSERT INTO roadmaps (user_id, title, description) 
+		VALUES ($1, $2, $3)
+		RETURNING id, user_id, title, description, created_at, updated_at
+	`
+	createdRoadmap, err := scanRoadmap(tx.QueryRow(ctx, query, userID, roadmap.Title, roadmap.Description))
+	if err != nil {
+		return domain.Roadmap{}, err
+	}
+	byID := make(map[uuid.UUID]domain.Topic, len(topics))
+	for _, topic := range topics {
+		if topic.ParentID != nil {
+			err := application.ValidateTopicParent(createdRoadmap.ID, *topic.ParentID, func(id uuid.UUID) (domain.Topic, error) {
+				return scanTopic(tx.QueryRow(ctx, ownedTopicQuery, id, userID))
+			})
+			if err != nil {
+				return domain.Roadmap{}, err
+			}
+			if _, err := clearParentStatus(ctx, tx, createdRoadmap.ID, *topic.ParentID); err != nil {
+				return domain.Roadmap{}, err
+			}
+		}
+
+		topic.RoadmapID = createdRoadmap.ID
+		byID[topic.ID] = topic
+
+		_, err := scanTopic(tx.QueryRow(ctx, `
+			INSERT INTO topics (
+				id, roadmap_id, parent_id, title, description, status, created_at, updated_at
+			)
+			VALUES ($1, $2, $3, $4, $5, 'not_started', statement_timestamp(), statement_timestamp())
+			RETURNING id, roadmap_id, parent_id, title,
+					description, status, created_at, updated_at
+		`, topic.ID, createdRoadmap.ID, topic.ParentID, topic.Title, topic.Description))
+		if err != nil {
+			return domain.Roadmap{}, err
+		}
+	}
+	batch := &pgx.Batch{}
+	memDependencies := make([]domain.Dependency, 0, len(dependencies))
+	for _, dependency := range dependencies {
+		prerequisite := byID[dependency.PrerequisiteID]
+		dependent := byID[dependency.DependentID]
+		if err := application.ValidateDependencyTopics(createdRoadmap.ID, prerequisite, dependent); err != nil {
+			return domain.Roadmap{}, err
+		}
+		if err := application.ValidateDependencyGraph(memDependencies, dependency.PrerequisiteID, dependency.DependentID); err != nil {
+			return domain.Roadmap{}, err
+		}
+		batch.Queue(`
+			INSERT INTO dependencies (prerequisite_id, dependent_id, created_at)
+			VALUES ($1, $2, statement_timestamp())
+		`, dependency.PrerequisiteID, dependency.DependentID)
+		memDependencies = append(memDependencies, dependency)
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return domain.Roadmap{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Roadmap{}, err
+	}
+	return createdRoadmap, nil
+}

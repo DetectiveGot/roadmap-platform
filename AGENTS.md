@@ -119,6 +119,8 @@ Implement only features defined within the approved MVP requirements.
 
 FR-24 includes a read-only, automatically arranged dependency graph with navigation between sibling groups. Graph authoring remains outside MVP scope.
 
+The MVP was completed on 2026-12-27. Features approved after it: FR-25, create a roadmap from a list (approved 2026-12-28).
+
 Do not introduce future-scope features without explicit approval, including:
 
 - AI integrations

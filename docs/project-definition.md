@@ -74,7 +74,7 @@ In the long term, the platform aims to provide a discovery space where users can
 - **Interactive Visual Roadmap Editor:** Allow users to create, position, and connect knowledge nodes through an interactive graph-based interface.
 - **Discovery Feed:** Provide relevant news, research, project ideas, and real-world applications to encourage curiosity and maintain learning motivation.
 - **Community Blogs and Progress Sharing:** Allow users to share their learning experiences, achievements, ideas, and personal projects with others.
-- **AI-Assisted Roadmap Creation:** Assist users in identifying required knowledge, organizing topics, and generating personalized learning roadmaps.
+- **AI-Assisted Roadmap Creation:** Assist users in identifying required knowledge, organizing topics, and generating personalized learning roadmaps. The first step, creating a roadmap from a list that an external AI chat can write, was approved on 2026-12-28 (FR-25).
 - **Exercises and Knowledge Assessment:** Allow users to evaluate their understanding of individual topics through exercises and assessments, helping them identify knowledge gaps.
 - **Topic Reusability:** Allow users to copy existing topics, subtopics, and learning resources into other roadmaps while maintaining independent learning progress.
 

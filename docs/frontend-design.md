@@ -17,6 +17,7 @@ This document covers the choices that are expensive to change later: addresses, 
 | Address                                       | Screen                                                                                       |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `/`                                           | My roadmaps                                                                                  |
+| `/roadmaps/from-list`                         | Create a roadmap from a list                                                                 |
 | `/roadmaps/[roadmapId]`                       | Roadmap overview                                                                             |
 | `/roadmaps/[roadmapId]/topics/[topicId]`      | Topic workspace                                                                              |
 | `/roadmaps/[roadmapId]/graph`                 | Dependency graph, top level                                                                  |
@@ -44,6 +45,7 @@ src/app/
   (app)/
     layout.tsx                        sign-in check, shared data
     page.tsx                          My roadmaps
+    roadmaps/from-list/page.tsx       create from a list
     roadmaps/[roadmapId]/
       layout.tsx                      loads the roadmap, remembers open branches
       (explorer)/
@@ -177,6 +179,7 @@ Each step ends with something that works and can be tried.
 | 9    | Topic workspace: status, prerequisites, resources                       | FR-10, 11, 12, 13, 14, 17, 19, 21 |
 | 10   | Notes                                                                   | FR-20                             |
 | 11   | Graph                                                                   | FR-24                             |
+| 12   | Create a roadmap from a list (after the MVP)                            | FR-25                             |
 
 The graph speed test came early because a bad result could have changed the choice of layout engine.
 
@@ -324,6 +327,60 @@ Approved on 2026-12-27 with the step 11 designs in Figma.
 - **Moving between levels:** "Subtopics" on a card goes in, and the names at the top go back up. Each adds a step, so Back works.
 - **A blocked group** says why at the top. It names two topics, and then "and 2 more".
 - **A link to a level without subtopics** shows that topic in its own group instead of an empty graph.
+
+### 9.12 Create from a list
+
+Approved on 2026-12-28 with its designs in Figma. This is the first feature after the MVP.
+
+The format:
+
+```text
+# Machine learning
+Learn the basics and build a first model.
+
+- Mathematics: The basics you need first
+  - Probability
+  - Statistics (needs: Probability)
+- ML fundamentals (needs: Mathematics)
+```
+
+- **`#`** is the roadmap's title. The line below it is the description.
+- **`-`** is a topic. Two more spaces before it make it a subtopic, up to three levels.
+- **`: text`** after a name is the topic's description.
+- **`(needs: Name)`** is a prerequisite. Commas separate several names. They must be in the same group.
+
+The rules:
+
+- **Two steps on one page:** write or paste the list, then check and create. The topics update while typing.
+- **Mistakes are fixed in the text.** There is no second topic editor on this page.
+- **Problems replace the topics and the create button.** Each one says what is wrong and links to its line. They cover too many levels, a prerequisite that is missing or in another group, prerequisites in a circle, and lines that can't be read.
+- **"Copy problems"** copies them, so they can be sent back to the AI chat that wrote the list.
+- **AI is only a helper.** "Copy prompt" copies a text with blanks to fill in, which asks for this format. "Show prompt" shows it, in case copying does not work.
+- **No links to resources,** because AI chats often invent addresses.
+- **If the connection is lost while creating,** the list stays and section 9.4 applies. The button says "Check my roadmaps", because "list" means the text here.
+- **On phones,** the text box keeps a fixed height and scrolls, so the topics are not pushed far down.
+
+**The request,** agreed on 2026-12-28, is `POST /roadmaps/import` in [openapi.yaml](api/openapi.yaml).
+
+- **The frontend reads the text and sends JSON:** the roadmap, its topics and its dependencies. The backend checks everything again.
+- **`ref` connects the topics within the request.** New topics have no ID yet, so parents and prerequisites use this number. The backend replaces it with a real UUID and does not store it.
+- **Everything is saved in one transaction, or nothing is.**
+- **Topics keep the list's order.** They are sorted by creation time, so each needs its own. Inserting them one at a time with `statement_timestamp()` does that. A single `INSERT` for all of them does not.
+- **At most 500 topics and 1,000 dependencies.** The page shows a longer list as a problem.
+
+### 9.13 Later: Create with AI
+
+Not approved for building. The AI would write the same list, which then opens on the page above to be checked and created. Suggested questions:
+
+| Question                          | Needed                                  |
+| --------------------------------- | --------------------------------------- |
+| What do you want to learn?        | Yes                                     |
+| What is it for?                   | Optional                                |
+| What do you already know?         | Optional                                |
+| Anything to include or leave out? | Optional                                |
+| How detailed?                     | Set to Medium. Also Short and Detailed. |
+
+My roadmaps would then need one "Create roadmap" button with a menu, instead of three buttons.
 
 ## 10. Known limits
 

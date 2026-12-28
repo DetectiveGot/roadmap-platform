@@ -125,6 +125,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roadmaps/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a roadmap with its topics and dependencies
+         * @description Creates everything in one transaction, or nothing. Each topic has a `ref`, a number that only connects the topics within this request. It is not stored, and the server generates the real identifiers. A `ref` that is repeated or unknown, or a parent that does not come before its child, returns 400. Topics keep the order of the request among their siblings. Leaf topics start as `not_started`. The rules for hierarchy and dependencies are the same as for creating them one at a time. Conflict codes are HIERARCHY_DEPTH_EXCEEDED, SELF_DEPENDENCY, DEPENDENCY_NOT_SIBLINGS, DEPENDENCY_ALREADY_EXISTS and DEPENDENCY_CYCLE.
+         */
+        post: operations["importRoadmap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roadmaps/{roadmap_id}": {
         parameters: {
             query?: never;
@@ -495,6 +515,25 @@ export interface components {
         RoadmapCreate: {
             title: string;
             description?: string | null;
+        };
+        RoadmapImport: {
+            roadmap: components["schemas"]["RoadmapCreate"];
+            /** @description Parents come before their children. */
+            topics: components["schemas"]["ImportedTopic"][];
+            /** @description Empty when no topic has a prerequisite. */
+            dependencies: components["schemas"]["ImportedDependency"][];
+        };
+        ImportedTopic: {
+            /** @description Unique within the request. Not stored. */
+            ref: number;
+            /** @description The `ref` of an earlier topic in the request. Omit or supply null for a top-level topic. */
+            parent_ref?: number | null;
+            title: string;
+            description?: string | null;
+        };
+        ImportedDependency: {
+            prerequisite_ref: number;
+            dependent_ref: number;
         };
         /** @description Supply at least one field. Omitted fields are unchanged. A null description clears the description; title must be a non-blank string. */
         RoadmapUpdate: {
@@ -926,6 +965,71 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["CsrfRejected"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    importRoadmap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Must exactly match the configured frontend origin (scheme, host and port). Browsers set this automatically. */
+                Origin: components["parameters"]["mutationOrigin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "roadmap": {
+                 *         "title": "Machine learning",
+                 *         "description": "Learn the basics and build a first model."
+                 *       },
+                 *       "topics": [
+                 *         {
+                 *           "ref": 1,
+                 *           "parent_ref": null,
+                 *           "title": "Mathematics",
+                 *           "description": "The basics you need first"
+                 *         },
+                 *         {
+                 *           "ref": 2,
+                 *           "parent_ref": 1,
+                 *           "title": "Probability"
+                 *         },
+                 *         {
+                 *           "ref": 3,
+                 *           "parent_ref": 1,
+                 *           "title": "Statistics"
+                 *         }
+                 *       ],
+                 *       "dependencies": [
+                 *         {
+                 *           "prerequisite_ref": 2,
+                 *           "dependent_ref": 3
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RoadmapImport"];
+            };
+        };
+        responses: {
+            /** @description Created successfully. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Roadmap"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CsrfRejected"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             500: components["responses"]["InternalError"];
         };
