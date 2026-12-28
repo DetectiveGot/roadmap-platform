@@ -1,6 +1,9 @@
 import { CircleAlert } from "lucide-react";
-import { Button } from "@/components/button";
+import Link from "next/link";
+import { Button, buttonStyles } from "@/components/button";
 import { CopyButton } from "@/components/copy-button";
+import { Notice } from "@/components/message";
+import { errorMessage, isUnconfirmed } from "@/lib/api/errors";
 import type { ListProblem, ListTopic, RoadmapList } from "@/lib/roadmap-list";
 import { ListGuide } from "./list-guide";
 
@@ -8,11 +11,18 @@ import { ListGuide } from "./list-guide";
 export function ListCheck({
   text,
   list,
+  creating,
+  error,
+  onCreate,
   onGoToLine,
 }: {
   /** The text that `list` was read from. */
   text: string;
   list: RoadmapList;
+  creating: boolean;
+  /** Why the last try to create it failed. */
+  error: Error | null;
+  onCreate: () => void;
   onGoToLine: (line: number) => void;
 }) {
   if (list.problems.length > 0) {
@@ -30,8 +40,23 @@ export function ListCheck({
       </>
     );
   }
+  const unconfirmed = isUnconfirmed(error);
   return (
     <>
+      {error && (
+        <Notice
+          title={
+            unconfirmed
+              ? "We couldn’t confirm your roadmap was created"
+              : "We couldn’t create your roadmap"
+          }
+          description={
+            unconfirmed
+              ? "Your list is still here. Check your roadmaps before trying again, so you don’t create it twice."
+              : errorMessage(error)
+          }
+        />
+      )}
       <div className="flex flex-col gap-1 wrap-anywhere">
         <h3 className="text-xl font-semibold sm:text-2xl">{list.title}</h3>
         {list.description && (
@@ -39,9 +64,30 @@ export function ListCheck({
         )}
         <p className="text-sm text-muted">{summaryOf(list)}</p>
       </div>
-      <Button disabled className="h-12 w-full sm:h-10 sm:w-auto sm:self-start">
-        Create roadmap
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          disabled={creating}
+          className="h-12 sm:h-10"
+          onClick={onCreate}
+        >
+          {creating
+            ? "Creating…"
+            : unconfirmed
+              ? "Create again"
+              : "Create roadmap"}
+        </Button>
+        {unconfirmed && (
+          <Link
+            href="/"
+            className={buttonStyles({
+              variant: "secondary",
+              className: "h-12 sm:h-10",
+            })}
+          >
+            Check my roadmaps
+          </Link>
+        )}
+      </div>
       <hr className="border-line" />
       <Topics topics={list.topics} parentRef={null} />
     </>

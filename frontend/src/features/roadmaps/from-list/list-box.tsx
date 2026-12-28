@@ -15,16 +15,21 @@ export function ListBox({
   onChange,
   box,
   showHelp,
+  disabled,
 }: {
   text: string;
   onChange: (text: string) => void;
   box: RefObject<HTMLTextAreaElement | null>;
   /** Not needed while step 2 still shows the guide. */
   showHelp: boolean;
+  disabled: boolean;
 }) {
   const [guideOpen, setGuideOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-4">
+    <fieldset
+      disabled={disabled}
+      className="flex min-w-0 flex-col gap-4 disabled:opacity-50"
+    >
       <h2 className="text-lg font-semibold">
         <label htmlFor="list">1. Write or paste your list</label>
       </h2>
@@ -53,7 +58,7 @@ export function ListBox({
           {guideOpen && <ListGuide id="list-guide" />}
         </>
       )}
-    </div>
+    </fieldset>
   );
 }
 
