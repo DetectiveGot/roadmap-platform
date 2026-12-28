@@ -60,13 +60,22 @@ test("shows every roadmap in the backend's order, each with its own link", async
   expect(screen.getByText("32%")).toBeDefined();
   expect(
     screen.getAllByRole("link").map((link) => link.getAttribute("href")),
-  ).toEqual(["/roadmaps/b", "/roadmaps/c", "/roadmaps/a"]);
+  ).toEqual([
+    "/roadmaps/from-list",
+    "/roadmaps/b",
+    "/roadmaps/c",
+    "/roadmaps/a",
+  ]);
 });
 
 test("says so when there are no roadmaps", async () => {
   answer = () => Response.json([]);
   open();
   await screen.findByText("Create your first roadmap");
+  expect(screen.getByRole("button", { name: "Create roadmap" })).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Create from a list" }).getAttribute("href"),
+  ).toBe("/roadmaps/from-list");
 });
 
 test("tries a lost connection once more, then lets the user retry", async () => {

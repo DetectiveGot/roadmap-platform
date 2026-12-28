@@ -66,6 +66,20 @@ export function useCreateRoadmap() {
   });
 }
 
+/**
+ * Creates a roadmap with all its topics. `onCreated` runs even if the user has
+ * left the page meanwhile.
+ */
+export function useImportRoadmap(onCreated: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: components["schemas"]["RoadmapImport"]) =>
+      request("post", "/roadmaps/import", { body }),
+    onSuccess: onCreated,
+    onSettled: () => reloadList(client),
+  });
+}
+
 /** Send only what changed, so an edit from another tab is not overwritten. */
 export function useEditRoadmap(id: string) {
   const client = useQueryClient();
