@@ -32,6 +32,13 @@ type RoadmapRepository interface {
 		userID uuid.UUID,
 		roadmapID uuid.UUID,
 	) (domain.Roadmap, error)
+	CreateFromList(
+		ctx context.Context,
+		userID uuid.UUID,
+		roadmap domain.Roadmap,
+		topics []domain.Topic,
+		dependencies []domain.Dependency,
+	) (domain.Roadmap, error)
 }
 
 type TopicRepository interface {

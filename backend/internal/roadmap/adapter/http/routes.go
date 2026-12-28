@@ -27,6 +27,8 @@ func RouteHandler(
 	roadmaps.Get("/:roadmap_id/progress", handler.GetRoadmapProgress)
 	roadmaps.Get("/:roadmap_id/available-topics", topicHandler.GetAvailableTopics)
 
+	roadmaps.Post("/import", handler.CreateFromList)
+
 	topics := router.Group("/topics", authMiddleware)
 
 	topics.Get("/:topic_id", topicHandler.GetTopic)

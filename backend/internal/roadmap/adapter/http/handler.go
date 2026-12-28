@@ -150,3 +150,45 @@ func (h *Handler) DeleteRoadmap(c fiber.Ctx) error {
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
+
+func (h *Handler) CreateFromList(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(uuid.UUID)
+	if !ok {
+		return unauthorized(c)
+	}	
+	request, err := readFromListRoadmap(c)
+	if err != nil {
+		return invalidRequest(c)
+	}
+	roadmap := application.ImportRoadmap{
+		Title: request.Roadmap.Title,
+		Description: request.Roadmap.Description,
+	}
+	topics := make([]application.ImportTopic, len(request.Topics))
+	depencendies := make([]application.ImportDependency, len(request.Dependencies))
+	for i, topic := range request.Topics {
+		topics[i] = application.ImportTopic{
+			Ref: topic.Ref,
+			ParentRef: topic.ParentRef,
+			Title: topic.Title,
+			Description: topic.Description,
+		}
+	}
+	for i, dependency := range request.Dependencies {
+		depencendies[i] = application.ImportDependency{
+			PrerequisiteRef: dependency.PrerequisiteRef,
+			DependentRef: dependency.DependentRef,
+		}
+	}
+	createdRoadmap, err := h.RoadmapService.CreateFromList(
+		c.Context(),
+		userID,
+		roadmap,
+		topics,
+		depencendies,
+	)
+	if err != nil {
+		return handleRoadmapError(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(toRoadmapResponse(createdRoadmap))
+}
