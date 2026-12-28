@@ -252,6 +252,7 @@ func (r * RoadmapRepository) CreateFromList(
 			return domain.Roadmap{}, err
 		}
 	}
+	batch := &pgx.Batch{}
 	memDependencies := make([]domain.Dependency, 0, len(dependencies))
 	for _, dependency := range dependencies {
 		prerequisite := byID[dependency.PrerequisiteID]
@@ -262,18 +263,14 @@ func (r * RoadmapRepository) CreateFromList(
 		if err := application.ValidateDependencyGraph(memDependencies, dependency.PrerequisiteID, dependency.DependentID); err != nil {
 			return domain.Roadmap{}, err
 		}
-		_, err = tx.Exec(ctx, `
+		batch.Queue(`
 			INSERT INTO dependencies (prerequisite_id, dependent_id, created_at)
 			VALUES ($1, $2, statement_timestamp())
-			ON CONFLICT (prerequisite_id, dependent_id) DO NOTHING
 		`, dependency.PrerequisiteID, dependency.DependentID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Roadmap{}, application.ErrDependencyAlreadyExists
-		}
-		if err != nil {
-			return domain.Roadmap{}, err
-		}
 		memDependencies = append(memDependencies, dependency)
+	}
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return domain.Roadmap{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Roadmap{}, err
