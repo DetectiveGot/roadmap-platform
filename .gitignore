@@ -53,3 +53,9 @@ Thumbs.db
 *.bak
 
 .vscode/
+.neon
+
+# Local AI tool files
+.claude/
+.mcp.json
+skills-lock.json
