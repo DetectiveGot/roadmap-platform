@@ -77,7 +77,7 @@ func TestAuthenticatedLearningRoutes(t *testing.T) {
 	app := fiber.New()
 	const frontendOrigin = "http://localhost:3000"
 	authHandler := authhttp.NewHandler(nil, sessionService, application.NewService(userRepo), authhttp.Config{
-		FrontendURL: frontendOrigin, FrontendOrigin: frontendOrigin, CookieSameSite: "Lax",
+		RoadmapURL: frontendOrigin, FrontendOrigin: frontendOrigin, CookieSameSite: "Lax",
 	})
 	app.Use(authHandler.CORS())
 	api := app.Group("/api/v1", authHandler.CSRFProtection)

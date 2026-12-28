@@ -57,9 +57,9 @@ paths:
       description:
         Validate the callback state, exchange the authorization code, verify Google identity,
         atomically find or create the user and create an application session, set both HttpOnly
-        credential cookies and redirect to the configured frontend home URL. Cancelled, invalid
-        and failed attempts redirect to the same URL with an auth_error query parameter, without
-        creating a user or session. The OAuth session cookie is cleared.
+        credential cookies and redirect to the configured roadmaps page. Cancelled, invalid and
+        failed attempts redirect to the frontend's start page with an auth_error query parameter,
+        without creating a user or session. The OAuth session cookie is cleared.
       security: []
       parameters:
         - name: code
@@ -80,8 +80,8 @@ paths:
           headers:
             Location:
               description:
-                Configured frontend home URL. No application tokens in the URL. Unsuccessful attempts
-                add auth_error=cancelled when the user declined at Google, or auth_error=failed for an
+                Configured roadmaps page after a successful sign-in. No application tokens in the URL.
+                Unsuccessful attempts go to the frontend's start page, with auth_error=cancelled when the user declined at Google, or auth_error=failed for an
                 invalid or expired attempt, a provider error or an unexpected error.
               schema:
                 type: string

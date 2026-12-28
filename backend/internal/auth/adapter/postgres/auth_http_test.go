@@ -36,12 +36,12 @@ func (p *callbackProvider) ExchangeIdentity(context.Context, string, string, str
 
 func TestCookieAuthenticationFlow(t *testing.T) {
 	tests := []struct {
-		name, frontendURL, origin, sameSite string
+		name, roadmapURL, origin, sameSite string
 		secure                              bool
 		cookieSameSite                      http.SameSite
 	}{
-		{"local", "http://localhost:3000/home", "http://localhost:3000", "Lax", false, http.SameSiteLaxMode},
-		{"production cross-site", "https://app.example.test/home", "https://app.example.test", "None", true, http.SameSiteNoneMode},
+		{"local", "http://localhost:3000/roadmaps", "http://localhost:3000", "Lax", false, http.SameSiteLaxMode},
+		{"production cross-site", "https://app.example.test/roadmaps", "https://app.example.test", "None", true, http.SameSiteNoneMode},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,7 +52,7 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 			provider := &callbackProvider{identity: identity}
 			login := application.NewGoogleLoginService(provider, memory.NewOAuthSessionStore(), service, NewLoginTransaction(pool))
 			handler := authhttp.NewHandler(login, service, application.NewService(users), authhttp.Config{
-				FrontendURL: tt.frontendURL, FrontendOrigin: tt.origin,
+				RoadmapURL: tt.roadmapURL, FrontendOrigin: tt.origin,
 				CookieSameSite: tt.sameSite, SecureCookies: tt.secure,
 			})
 			app := fiber.New()
@@ -115,7 +115,7 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 			// the temporary cookie and never sets credentials.
 			assertLoginError := func(response *http.Response, wantCode string) {
 				t.Helper()
-				if got, want := response.Header.Get("Location"), tt.frontendURL+"?auth_error="+wantCode; got != want {
+				if got, want := response.Header.Get("Location"), tt.origin+"?auth_error="+wantCode; got != want {
 					t.Fatalf("login error redirect = %q, want %q", got, want)
 				}
 				if response.Header.Get("Cache-Control") != "no-store" {
@@ -168,8 +168,8 @@ func TestCookieAuthenticationFlow(t *testing.T) {
 			oauthCookie, state = begin()
 			callbackPath = "/auth/google/callback?code=test-code&state=" + url.QueryEscape(state)
 			response, _ = request(http.MethodGet, callbackPath, "", http.StatusFound, oauthCookie)
-			if response.Header.Get("Location") != tt.frontendURL || response.Header.Get("Cache-Control") != "no-store" {
-				t.Fatal("callback must redirect to configured frontend with no-store")
+			if response.Header.Get("Location") != tt.roadmapURL || response.Header.Get("Cache-Control") != "no-store" {
+				t.Fatal("callback must redirect to the configured roadmaps page with no-store")
 			}
 			access, refresh := findCookie(response, "access_token"), findCookie(response, "refresh_token")
 			checkCookie(access, "/", tt.cookieSameSite, false)

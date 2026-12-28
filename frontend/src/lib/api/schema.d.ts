@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Handle Google authentication callback
-         * @description Validate the callback state, exchange the authorization code, verify Google identity, atomically find or create the user and create an application session, set both HttpOnly credential cookies and redirect to the configured frontend home URL. Cancelled, invalid and failed attempts redirect to the same URL with an auth_error query parameter, without creating a user or session. The OAuth session cookie is cleared.
+         * @description Validate the callback state, exchange the authorization code, verify Google identity, atomically find or create the user and create an application session, set both HttpOnly credential cookies and redirect to the configured roadmaps page. Cancelled, invalid and failed attempts redirect to the frontend's start page with an auth_error query parameter, without creating a user or session. The OAuth session cookie is cleared.
          */
         get: operations["googleAuthCallback"];
         put?: never;
@@ -826,7 +826,7 @@ export interface operations {
             /** @description Redirect. */
             302: {
                 headers: {
-                    /** @description Configured frontend home URL. No application tokens in the URL. Unsuccessful attempts add auth_error=cancelled when the user declined at Google, or auth_error=failed for an invalid or expired attempt, a provider error or an unexpected error. */
+                    /** @description Configured roadmaps page after a successful sign-in. No application tokens in the URL. Unsuccessful attempts go to the frontend's start page, with auth_error=cancelled when the user declined at Google, or auth_error=failed for an invalid or expired attempt, a provider error or an unexpected error. */
                     Location?: string;
                     /** @description On success, sets access_token (path /) and refresh_token (path /api/v1/auth), both HttpOnly, host-only and Secure in production. Always clears oauth_session_id with its original path. */
                     "Set-Cookie"?: string;

@@ -48,7 +48,7 @@ func newCRUDFixture(t *testing.T) crudFixture {
 		t.Fatal(err)
 	}
 	handler := authhttp.NewHandler(nil, sessions, application.NewService(users), authhttp.Config{
-		FrontendURL: crudOrigin, FrontendOrigin: crudOrigin, CookieSameSite: "Lax",
+		RoadmapURL: crudOrigin, FrontendOrigin: crudOrigin, CookieSameSite: "Lax",
 	})
 	app := fiber.New()
 	app.Use(handler.CORS())

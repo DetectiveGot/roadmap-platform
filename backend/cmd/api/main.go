@@ -92,7 +92,7 @@ func run() error {
 		sessionService,
 		userService,
 		authhttp.Config{
-			FrontendURL: cfg.FrontendURL, FrontendOrigin: cfg.FrontendOrigin,
+			RoadmapURL: cfg.RoadmapURL, FrontendOrigin: cfg.FrontendOrigin,
 			SecureCookies: cfg.SecureCookies, CookieSameSite: cfg.CookieSameSite,
 		},
 	)

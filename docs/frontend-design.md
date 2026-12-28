@@ -27,7 +27,7 @@ This document covers the choices that are expensive to change later: addresses, 
 
 - **`group` and `topic` are never needed together.** Topics can be selected at every level. The address then changes from `group` to `topic`, and the level stays the same, because it is always the selected topic's parent. Closing the details panel changes it back. Storing both could produce an address that contradicts itself.
 - **`/` is public.** It introduces the app to everyone. Its buttons start Google sign-in, or say "Open my roadmaps" to someone already signed in. The logo inside the app opens `/roadmaps`.
-- **Sign-in has no address.** It appears in place of any private page. After Google, the backend returns to the address in its `FRONTEND_URL` setting, which should be `/roadmaps`.
+- **Sign-in has no address.** It appears in place of any private page. After Google, the backend returns to its `ROADMAP_URL` setting, which is the address of `/roadmaps`. If sign-in failed or was cancelled, it returns to `/`, which shows the message.
 - **Dialogs and menus have no address.** They open over the current page.
 - **Addresses use IDs, not names.** Names can repeat and change, and the backend finds everything by ID.
 - **A wrong or deleted ID** shows the "Page unavailable" or "Topic deleted" screen, with a way back.
