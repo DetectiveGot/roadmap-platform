@@ -36,21 +36,25 @@ export function RoadmapList() {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-4 sm:gap-2">
         <h1
           tabIndex={-1}
-          className="text-2xl font-semibold outline-none sm:text-4xl"
+          className="flex-1 text-2xl font-semibold outline-none sm:text-4xl"
         >
           My roadmaps
         </h1>
         {roadmaps && roadmaps.length > 0 && (
-          <Button
-            aria-label="Create roadmap"
-            className="h-12 sm:h-10"
-            onClick={openCreate}
-          >
-            Create <span className="-ml-1 max-sm:hidden">roadmap</span>
-          </Button>
+          <>
+            {/* On phones this has a row of its own, below. */}
+            <FromListLink className="max-sm:order-last max-sm:w-full" />
+            <Button
+              aria-label="Create roadmap"
+              className="h-12 sm:h-10"
+              onClick={openCreate}
+            >
+              Create <span className="-ml-1 max-sm:hidden">roadmap</span>
+            </Button>
+          </>
         )}
       </div>
 
@@ -246,16 +250,34 @@ function RoadmapRow({
   );
 }
 
+function FromListLink({ className }: { className?: string }) {
+  return (
+    <Link
+      href="/roadmaps/from-list"
+      className={cn(
+        buttonStyles({ variant: "secondary" }),
+        "h-12 sm:h-10",
+        className,
+      )}
+    >
+      Create from a list
+    </Link>
+  );
+}
+
 function NoRoadmaps({ onCreate }: { onCreate: () => void }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-outline bg-panel px-5 py-14 text-center sm:px-6 sm:py-18">
       <h2 className="text-xl font-semibold">Create your first roadmap</h2>
-      <p className="text-sub">
-        Give it a title, then add the topics you want to learn.
+      <p className="max-w-100 text-sub">
+        Add topics one by one, or write them all at once in a list.
       </p>
-      <Button className="mt-4 h-12 sm:h-10" onClick={onCreate}>
-        Create roadmap
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2 pt-3">
+        <Button className="h-12 sm:h-10" onClick={onCreate}>
+          Create roadmap
+        </Button>
+        <FromListLink />
+      </div>
     </div>
   );
 }
