@@ -2,19 +2,8 @@ import { CircleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button, buttonStyles } from "@/components/button";
+import { Dots } from "@/components/dots";
 import { cn } from "@/lib/cn";
-
-/** The same dots as behind the graph. */
-export function Dots() {
-  return (
-    <svg aria-hidden className="absolute inset-0 size-full">
-      <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-        <circle cx="12" cy="12" r="1" className="fill-line" />
-      </pattern>
-      <rect width="100%" height="100%" fill="url(#dots)" />
-    </svg>
-  );
-}
 
 /** What the graph's space shows when there is no graph in it. */
 function Backdrop({ children }: { children: ReactNode }) {

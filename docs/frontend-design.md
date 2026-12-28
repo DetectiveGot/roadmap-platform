@@ -73,6 +73,7 @@ In Figma, the desktop graph fills the window and has no normal top bar. On phone
 | ------------------- | -------------------------------------------------------------------------------------- |
 | `app/`              | Matches an address to a screen, and combines features. No logic.                       |
 | `features/auth`     | Sign-in and account menu (built)                                                       |
+| `features/landing`  | Landing page, with its example roadmap and the failed sign-in message                  |
 | `features/roadmaps` | Roadmap list, overview, roadmap dialogs                                                |
 | `features/topics`   | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
 | `features/graph`    | Graph canvas, group path, details panel                                                |

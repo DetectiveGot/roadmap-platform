@@ -1,10 +1,6 @@
-import { redirect } from "next/navigation";
+import { LandingPage } from "@/features/landing/landing-page";
 
-/**
- * Opens My roadmaps until the landing page is built here. A failed Google
- * sign-in can return to this address, so its reason is passed on.
- */
-export default async function StartPage({ searchParams }: PageProps<"/">) {
-  const failed = (await searchParams).auth_error !== undefined;
-  redirect(failed ? "/roadmaps?auth_error=failed" : "/roadmaps");
+/** Open to everyone, so it is outside the folder that checks the sign-in. */
+export default function StartPage() {
+  return <LandingPage />;
 }
