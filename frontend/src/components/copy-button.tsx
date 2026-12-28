@@ -7,6 +7,7 @@ export function CopyButton({
   copied,
   failed,
   className,
+  beside,
   children,
 }: {
   text: string;
@@ -15,6 +16,8 @@ export function CopyButton({
   /** Browsers can refuse, so this says how to copy it by hand. */
   failed: string;
   className?: string;
+  /** Another control, to the right of the button. */
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const [result, setResult] = useState<{ text: string; message: string }>();
@@ -31,9 +34,12 @@ export function CopyButton({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button variant="secondary" className={className} onClick={copy}>
-        {children}
-      </Button>
+      <div className="flex w-full items-center gap-4">
+        <Button variant="secondary" className={className} onClick={copy}>
+          {children}
+        </Button>
+        {beside}
+      </div>
       {/* Always present, because screen readers only announce changes inside it. */}
       <p role="status" className="text-sm text-sub empty:hidden">
         {/* An older message would be about text that has changed since. */}

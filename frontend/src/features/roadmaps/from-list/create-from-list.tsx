@@ -8,6 +8,7 @@ import { useAccount } from "@/lib/account";
 import { useImportRoadmap } from "@/lib/api/roadmaps";
 import { forgetList, keepList, readKeptList } from "@/lib/kept-list";
 import { readRoadmapList, toImport } from "@/lib/roadmap-list";
+import { AiHelper } from "./ai-helper";
 import { goToLine, ListBox } from "./list-box";
 import { ListCheck, summaryOf } from "./list-check";
 
@@ -67,13 +68,19 @@ export function CreateFromList() {
       </div>
       <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
         <Card>
-          <ListBox
-            text={text}
-            onChange={change}
-            box={box}
-            showHelp={list.topics.length > 0 || list.problems.length > 0}
+          <fieldset
             disabled={creating}
-          />
+            className="flex min-w-0 flex-col gap-6 disabled:opacity-50"
+          >
+            <ListBox
+              text={text}
+              onChange={change}
+              box={box}
+              showHelp={list.topics.length > 0 || list.problems.length > 0}
+            />
+            <hr className="border-line" />
+            <AiHelper />
+          </fieldset>
         </Card>
         <Card>
           <h2 className="text-lg font-semibold">2. Check and create</h2>
