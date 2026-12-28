@@ -53,7 +53,8 @@ function Introduction() {
   );
 }
 
-const sectionTitle = "text-section-sm font-semibold tracking-heading md:text-5xl";
+const sectionTitle =
+  "text-section-sm font-semibold tracking-heading md:text-5xl";
 const sectionText = "mt-3 text-lg text-sub md:mt-4.5 md:text-lg/7";
 
 function Notes() {
@@ -83,13 +84,15 @@ function FromList() {
           you. This list makes the{" "}
           {/* Smaller screens show only a part of it at the top. */}
           <span className="lg:hidden">robot roadmap.</span>
-          <span className="max-lg:hidden">roadmap at the top of this page.</span>
+          <span className="max-lg:hidden">
+            roadmap at the top of this page.
+          </span>
         </p>
       </div>
       <div className="rounded-xl border border-line bg-panel px-5 py-6 font-mono text-sm/7 md:px-9 md:py-10 md:text-base/8 lg:max-w-170 lg:flex-1">
         {EXAMPLE_LIST.split("\n").map((line, index) => (
           // A line that is too long continues under its own text.
-          <p key={index} className="min-h-lh pl-[2ch] -indent-[2ch]">
+          <p key={index} className="min-h-lh pl-[2ch] indent-[-2ch]">
             {line}
           </p>
         ))}
