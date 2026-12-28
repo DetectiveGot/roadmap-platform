@@ -180,7 +180,7 @@ test("a lost connection asks to check first, and brings the list back", async ()
   expect(box().matches(":disabled")).toBe(false);
   expect(
     screen.getByRole("link", { name: "Check my roadmaps" }).getAttribute("href"),
-  ).toBe("/");
+  ).toBe("/roadmaps");
   write("# Go", "- Basics", "- Types");
 
   cleanup();

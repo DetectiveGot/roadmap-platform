@@ -23,7 +23,7 @@ export function RoadmapErrorPage({
             title="This page isn’t available"
             description="It may have been deleted, or it belongs to another account."
           >
-            <Link href="/" className={buttonStyles()}>
+            <Link href="/roadmaps" className={buttonStyles()}>
               Go to my roadmaps
             </Link>
           </ErrorMessage>
