@@ -2,6 +2,8 @@
 
 Plan your learning, understand prerequisites, and track your progress toward your goals.
 
+**[Try it live](https://roadmap-platform-app.vercel.app)**
+
 ![Dependency graph](docs/images/graph.png)
 
 ## Why I built it
@@ -17,6 +19,28 @@ I built this platform to help self-directed learners create and manage personali
 - Define and visualize prerequisites between topics.
 - Track learning progress and identify available topics.
 - Manage notes and learning resources for each topic.
+
+## Try it
+
+1. Open the [live site](https://roadmap-platform-app.vercel.app) and sign in with Google.
+2. Choose **Create from a list** and paste this:
+
+   ```text
+   # Build my first web app
+   From a simple page to an app people can use.
+
+   - HTML and CSS
+   - JavaScript (needs: HTML and CSS)
+   - Git
+   - React (needs: JavaScript)
+   - Backend (needs: JavaScript)
+     - HTTP and APIs
+     - Database
+     - Sign-in (needs: HTTP and APIs, Database)
+   - Deploy (needs: Git, React, Backend)
+   ```
+
+3. Create the roadmap and open **Graph** to see what to learn first.
 
 ## System design
 
@@ -46,6 +70,5 @@ I built this platform to help self-directed learners create and manage personali
 
 ## Documentation
 
-- [Development setup](docs/development.md)
 - [Project definition](docs/project-definition.md)
 - [Software architecture](docs/software-architecture.md)
