@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const backendUrl = process.env.BACKEND_URL;
+
 const nextConfig: NextConfig = {
   turbopack: {
     rules: {
@@ -8,6 +10,12 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // Online, the browser uses only this site's address, so the login cookies
+  // belong to it. Requests to /api are passed on to the backend.
+  async rewrites() {
+    if (!backendUrl) return [];
+    return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },
 };
 
