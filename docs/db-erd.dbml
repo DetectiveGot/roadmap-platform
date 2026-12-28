@@ -32,6 +32,14 @@ Table refresh_tokens {
   }
 }
 
+Table oauth_sessions {
+  id text [pk]
+  state text [not null]
+  nonce text [not null]
+  code_verifier text [not null]
+  expires_at timestamptz [not null]
+}
+
 Table roadmaps {
   id uuid [pk]
   user_id uuid [not null]

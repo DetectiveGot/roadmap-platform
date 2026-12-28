@@ -8,7 +8,6 @@ import (
 
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/google"
 	authhttp "github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/http"
-	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/memory"
 	authpostgres "github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/postgres"
 	"github.com/DetectiveGot/roadmap-platform/backend/internal/auth/adapter/token"
 	authapp "github.com/DetectiveGot/roadmap-platform/backend/internal/auth/application"
@@ -79,7 +78,7 @@ func run() error {
 	if err != nil {
 		return startupFailure("failed to initialize Google provider (check OAuth configuration and connectivity)", err)
 	}
-	oauthStore := memory.NewOAuthSessionStore()
+	oauthStore := authpostgres.NewOAuthSessionRepository(pool)
 	googleLoginService := authapp.NewGoogleLoginService(
 		googleProvider,
 		oauthStore,

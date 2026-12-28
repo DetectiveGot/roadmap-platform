@@ -116,7 +116,7 @@ Protected requests verify the JWT and retrieve the corresponding PostgreSQL sess
 
 `POST /auth/logout` uses the refresh cookie when present, including after access-token expiration. A valid access cookie may be used when the refresh cookie is absent. Logout revokes the session and clears both cookies. The session row lock serializes refresh and logout.
 
-The backend allows credentialed cross-origin requests from the configured frontend origin only. Every state-changing API request must include that exact `Origin`, including refresh, logout and learning data mutations. The Google callback is protected by OAuth state, nonce and PKCE instead. Production cookies are Secure. SameSite defaults to Lax, with an explicit None option for cross-site HTTPS deployments. The temporary OAuth session cookie always uses SameSite=Lax to support Google's redirect.
+The backend allows credentialed cross-origin requests from the configured frontend origin only. Every state-changing API request must include that exact `Origin`, including refresh, logout and learning data mutations. The Google callback is protected by OAuth state, nonce and PKCE instead. Production cookies are Secure. SameSite defaults to Lax, with an explicit None option for cross-site HTTPS deployments. The temporary OAuth session cookie always uses SameSite=Lax to support Google's redirect. The sign-in it points to is kept in PostgreSQL (`oauth_sessions`), not in memory, because several copies of the backend can run at once.
 
 Authorization and resource ownership are enforced by the backend. Use same-site frontend and API domains when possible because browser third-party cookie restrictions can prevent cross-site cookie authentication.
 
@@ -166,13 +166,14 @@ The directory structure may evolve during implementation while preserving archit
 
 Docker Compose provides the local development environment.
 
-The preliminary production deployment strategy consists of:
+Production uses:
 
-- Vercel for the frontend.
-- Render for the backend.
+- Vercel for the frontend and the backend, as two separate projects.
 - Neon for managed PostgreSQL.
 
-Production hosting and networking configurations will be finalized during deployment planning.
+The browser uses only the frontend's address. The frontend passes `/api` on to the backend (`BACKEND_URL` in `frontend/next.config.ts`), so the authentication cookies belong to one site.
+
+Merging into `main` deploys both projects. Run new migrations on Neon before merging code that needs them.
 
 ## 9. Testing Strategy
 
