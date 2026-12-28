@@ -63,6 +63,17 @@
   --text-card--line-height: 1.375rem;
   --text-card-sm: 0.8125rem;
   --text-card-sm--line-height: 1.125rem;
+  /* Only for the landing page's headings. */
+  --text-section-sm: 1.875rem;
+  --text-section-sm--line-height: 2.25rem;
+  --text-hero-sm: 2.75rem;
+  --text-hero-sm--line-height: 3rem;
+  --text-closing: 3rem;
+  --text-closing--line-height: 3.5rem;
+  --text-hero: 4.25rem;
+  --text-hero--line-height: 4.75rem;
+  /* Figma draws large DM Sans narrower than browsers do. This makes up for it. */
+  --tracking-heading: -0.05em;
   /* Lines in the graph: arrows, and around the topics linked to the selected one. */
   --graph-line: 1.5px;
   /* The selected topic, and the arrows to and from it. */

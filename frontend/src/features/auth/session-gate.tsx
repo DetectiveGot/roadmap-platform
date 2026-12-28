@@ -27,20 +27,6 @@ function isSignedOut(error: unknown) {
   return error instanceof ApiError && error.code === "UNAUTHORIZED";
 }
 
-/**
- * The backend returns here with ?auth_error=... when Google sign-in did not
- * finish. Removing it stops the message from coming back after a reload.
- */
-function takeSignInError() {
-  const url = new URL(window.location.href);
-  const failed = url.searchParams.has("auth_error");
-  if (failed) {
-    url.searchParams.delete("auth_error");
-    window.history.replaceState(null, "", url);
-  }
-  return failed;
-}
-
 /** Shows `children` to a signed-in user, and the sign-in screen to others. */
 export function SessionGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
@@ -51,14 +37,12 @@ export function SessionGate({ children }: { children: ReactNode }) {
     request("get", "/auth/me", { signal: page.signal }).then(
       (user) => {
         if (page.signal.aborted) return;
-        takeSignInError();
         setSession({ status: "signed-in", user });
       },
       (error: unknown) => {
         if (page.signal.aborted) return;
         if (isSignedOut(error)) {
-          const reason = takeSignInError() ? "failed" : "new";
-          setSession({ status: "signed-out", reason });
+          setSession({ status: "signed-out", reason: "new" });
         } else {
           // Anything else is our own mistake, such as a missing setting.
           if (!(error instanceof ApiError)) console.error(error);

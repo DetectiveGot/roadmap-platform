@@ -1,7 +1,7 @@
 import { RoadmapList } from "@/features/roadmaps/roadmap-list";
-import { TopBar } from "./top-bar";
+import { TopBar } from "../top-bar";
 
-export default function HomePage() {
+export default function RoadmapsPage() {
   return (
     <>
       <TopBar />

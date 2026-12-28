@@ -15,7 +15,7 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURL  string
 	JWTSecret          string
-	FrontendURL        string
+	RoadmapURL         string
 	FrontendOrigin     string
 	SecureCookies      bool
 	CookieSameSite     string
@@ -38,14 +38,22 @@ func Load() (Config, error) {
 	if environment != "development" && environment != "production" {
 		return Config{}, errors.New("APP_ENV must be development or production")
 	}
-	frontendURL := os.Getenv("FRONTEND_URL")
-	if frontendURL == "" {
-		frontendURL = "http://localhost:3000"
+	frontendOrigin := os.Getenv("FRONTEND_ORIGIN")
+	if frontendOrigin == "" {
+		frontendOrigin = "http://localhost:3000"
 	}
 	production := environment == "production"
-	frontend, err := parseWebURL(frontendURL, production)
+	frontend, err := parseWebURL(frontendOrigin, production)
 	if err != nil {
-		return Config{}, errors.New("FRONTEND_URL must be an absolute HTTPS URL (HTTP is allowed for local development)")
+		return Config{}, errors.New("FRONTEND_ORIGIN must be an absolute HTTPS URL (HTTP is allowed for local development)")
+	}
+	roadmapURL := os.Getenv("ROADMAP_URL")
+	if roadmapURL == "" {
+		roadmapURL = "http://localhost:3000/roadmaps"
+	}
+	roadmap, err := parseWebURL(roadmapURL, production)
+	if err != nil {
+		return Config{}, errors.New("ROADMAP_URL must be an absolute HTTPS URL (HTTP is allowed for local development)")
 	}
 	redirect, err := parseWebURL(googleRedirectURL, production)
 	if err != nil {
@@ -71,7 +79,7 @@ func Load() (Config, error) {
 		GoogleClientSecret: googleClientSecret,
 		GoogleRedirectURL:  googleRedirectURL,
 		JWTSecret:          JWTSecret,
-		FrontendURL:        frontend.String(),
+		RoadmapURL:         roadmap.String(),
 		FrontendOrigin:     frontend.Scheme + "://" + frontend.Host,
 		SecureCookies:      secureCookies,
 		CookieSameSite:     sameSite,

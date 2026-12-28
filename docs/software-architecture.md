@@ -106,7 +106,7 @@ Shared infrastructure must not contain feature-specific business logic.
 
 Google OpenID Connect is used as the external identity provider.
 
-After successful Google authentication, the backend creates the user account (when needed), the authentication session and its initial refresh token in one PostgreSQL transaction. The access JWT is issued before that transaction commits. The callback sets the application cookies and redirects to the configured frontend Home URL. A cancelled or failed sign-in redirects there with `auth_error=cancelled` or `auth_error=failed` instead, and sets no application cookies.
+After successful Google authentication, the backend creates the user account (when needed), the authentication session and its initial refresh token in one PostgreSQL transaction. The access JWT is issued before that transaction commits. The callback sets the application cookies and redirects to the roadmaps page (`ROADMAP_URL`). A cancelled or failed sign-in redirects to the site's start page (`FRONTEND_ORIGIN`) with `auth_error=cancelled` or `auth_error=failed`, and sets no application cookies.
 
 The backend issues an access JWT with a three-hour maximum lifetime and an opaque refresh token. The session has a fixed seven-day lifetime. Both credentials are delivered in host-only HttpOnly cookies named `access_token` (path `/`) and `refresh_token` (path `/api/v1/auth`). The access JWT's lifetime is capped by the session expiration. Tokens are kept out of URLs and response bodies.
 

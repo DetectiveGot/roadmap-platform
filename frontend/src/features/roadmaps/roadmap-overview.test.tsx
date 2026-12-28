@@ -135,7 +135,7 @@ test("returns to My roadmaps after deleting", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: /^Delete/ }));
   fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
   await screen.findByText("Machine learning deleted");
-  expect(replace).toHaveBeenCalledWith("/");
+  expect(replace).toHaveBeenCalledWith("/roadmaps");
 });
 
 test("names at most two prerequisites", () => {

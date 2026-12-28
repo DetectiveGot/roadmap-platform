@@ -1,8 +1,8 @@
 import { ChevronLeft } from "lucide-react";
+import { Dots } from "@/components/dots";
 import { BlockedGroup } from "./blocked-group";
 import { isSmallGroup } from "./card-size";
 import type { GraphGroup } from "./graph-group";
-import { Dots } from "./graph-messages";
 import { LevelLink } from "./level-link";
 
 /** On phones, the level's name is above the graph, with a link to the one above. */

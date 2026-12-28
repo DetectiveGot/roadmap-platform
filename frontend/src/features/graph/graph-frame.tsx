@@ -238,7 +238,7 @@ function Location({
       aria-label="Levels"
       className="flex h-12 min-w-0 items-center gap-2.5 rounded-lg border border-outline bg-panel px-4 text-sm"
     >
-      <Link href="/" className="text-lg font-semibold text-brand">
+      <Link href="/roadmaps" className="text-lg font-semibold text-brand">
         Roadmap
       </Link>
       {levels.map(

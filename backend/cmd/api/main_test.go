@@ -9,7 +9,7 @@ import (
 func TestStartupFailureDoesNotExposeCredentials(t *testing.T) {
 	const marker = "synthetic-test-credential-marker"
 	t.Setenv("APP_ENV", "development")
-	t.Setenv("FRONTEND_URL", "http://localhost:3000")
+	t.Setenv("FRONTEND_ORIGIN", "http://localhost:3000")
 	t.Setenv("GOOGLE_REDIRECT_URL", "http://localhost:8081/api/v1/auth/google/callback")
 	t.Setenv("COOKIE_SAMESITE", "Lax")
 	// A malformed connection string can defeat best-effort driver redaction.

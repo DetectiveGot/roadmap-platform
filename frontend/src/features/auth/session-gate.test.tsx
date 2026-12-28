@@ -55,8 +55,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function open(address = "/") {
-  window.history.replaceState(null, "", address);
+function open() {
   // Strict mode runs effects twice, as `next dev` does.
   render(
     <StrictMode>
@@ -97,24 +96,6 @@ test("shows sign-in instead of the page to anyone else", async () => {
   await screen.findByText("Plan what you learn");
   expect(screen.queryByText("Private page")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-});
-
-test.each(["cancelled", "failed"])(
-  "explains a %s Google sign-in once",
-  async (reason) => {
-    answers["GET /auth/me"] = signedOut;
-    open(`/?auth_error=${reason}`);
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "didn’t finish",
-    );
-    expect(window.location.search).toBe("");
-  },
-);
-
-test("ignores a sign-in problem when already signed in", async () => {
-  open("/?auth_error=failed");
-  await screen.findByText("Private page");
-  expect(window.location.search).toBe("");
 });
 
 test("does not show sign-in when the server can't be reached", async () => {

@@ -78,7 +78,7 @@ function Summary({ roadmap }: { roadmap: Roadmap }) {
           onDeleted={() => {
             confirm(`${roadmap.title} deleted`);
             // Not `push`: Back should not lead to a deleted roadmap.
-            router.replace("/");
+            router.replace("/roadmaps");
           }}
         />
       )}

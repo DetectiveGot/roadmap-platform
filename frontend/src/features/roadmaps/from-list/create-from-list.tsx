@@ -53,7 +53,7 @@ export function CreateFromList() {
     <>
       <div className="flex flex-col gap-1">
         <Link
-          href="/"
+          href="/roadmaps"
           className="flex h-11 items-center gap-1 self-start text-sm text-sub sm:h-6"
         >
           <ChevronLeft aria-hidden className="size-4" />

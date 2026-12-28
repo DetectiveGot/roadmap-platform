@@ -13,7 +13,7 @@ The platform enables users to organize, manage, and track their self-directed le
 - Users authenticate exclusively through Google OpenID Connect.
 - First-time users automatically receive an application account.
 - Returning users authenticate using their existing account.
-- Successful authentication redirects users to the home page.
+- Successful authentication redirects users to the home page, which lists their roadmaps.
 - Failed authentication must not create an account or authenticated session.
 - Users can retrieve their current account information using their active application session.
 
@@ -35,6 +35,15 @@ The platform enables users to organize, manage, and track their self-directed le
 
 - Personal roadmaps and associated learning data are accessible only to their owners.
 - Unauthorized access must be rejected by the backend.
+
+### FR-26: Landing Page
+
+Added after the MVP. Approved on 2026-12-28.
+
+- Anyone can open the landing page without signing in.
+- It explains what the platform does, with one example roadmap.
+- Visitors can start Google sign-in from it.
+- Users who are already signed in can go from it to their roadmaps.
 
 ## 3. Roadmap Management
 

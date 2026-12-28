@@ -78,7 +78,7 @@ export function ListCheck({
         </Button>
         {unconfirmed && (
           <Link
-            href="/"
+            href="/roadmaps"
             className={buttonStyles({
               variant: "secondary",
               className: "h-12 sm:h-10",

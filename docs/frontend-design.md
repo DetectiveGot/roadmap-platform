@@ -16,7 +16,8 @@ This document covers the choices that are expensive to change later: addresses, 
 
 | Address                                       | Screen                                                                                       |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/`                                           | My roadmaps                                                                                  |
+| `/`                                           | Landing page                                                                                 |
+| `/roadmaps`                                   | My roadmaps                                                                                  |
 | `/roadmaps/from-list`                         | Create a roadmap from a list                                                                 |
 | `/roadmaps/[roadmapId]`                       | Roadmap overview                                                                             |
 | `/roadmaps/[roadmapId]/topics/[topicId]`      | Topic workspace                                                                              |
@@ -25,7 +26,8 @@ This document covers the choices that are expensive to change later: addresses, 
 | `/roadmaps/[roadmapId]/graph?topic=[topicId]` | Graph at the level that topic belongs to, with the topic selected and its details panel open |
 
 - **`group` and `topic` are never needed together.** Topics can be selected at every level. The address then changes from `group` to `topic`, and the level stays the same, because it is always the selected topic's parent. Closing the details panel changes it back. Storing both could produce an address that contradicts itself.
-- **Sign-in has no address.** It appears in place of any private page. The backend always returns to `/` after Google.
+- **`/` is public.** It introduces the app to everyone. Its buttons start Google sign-in, or say "Open my roadmaps" to someone already signed in. The logo inside the app opens `/roadmaps`.
+- **Sign-in has no address.** It appears in place of any private page. After Google, the backend returns to its `ROADMAP_URL` setting, which is the address of `/roadmaps`. If sign-in failed or was cancelled, it returns to `/`, which shows the message.
 - **Dialogs and menus have no address.** They open over the current page.
 - **Addresses use IDs, not names.** Names can repeat and change, and the backend finds everything by ID.
 - **A wrong or deleted ID** shows the "Page unavailable" or "Topic deleted" screen, with a way back.
@@ -42,9 +44,10 @@ This document covers the choices that are expensive to change later: addresses, 
 ```text
 src/app/
   layout.tsx                          fonts and theme
+  page.tsx                            landing page, without the sign-in check
   (app)/
     layout.tsx                        sign-in check, shared data
-    page.tsx                          My roadmaps
+    roadmaps/page.tsx                 My roadmaps
     roadmaps/from-list/page.tsx       create from a list
     roadmaps/[roadmapId]/
       layout.tsx                      loads the roadmap, remembers open branches
@@ -70,6 +73,7 @@ In Figma, the desktop graph fills the window and has no normal top bar. On phone
 | ------------------- | -------------------------------------------------------------------------------------- |
 | `app/`              | Matches an address to a screen, and combines features. No logic.                       |
 | `features/auth`     | Sign-in and account menu (built)                                                       |
+| `features/landing`  | Landing page, with its example roadmap and the failed sign-in message                  |
 | `features/roadmaps` | Roadmap list, overview, roadmap dialogs                                                |
 | `features/topics`   | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
 | `features/graph`    | Graph canvas, group path, details panel                                                |
@@ -180,6 +184,7 @@ Each step ends with something that works and can be tried.
 | 10   | Notes                                                                   | FR-20                             |
 | 11   | Graph                                                                   | FR-24                             |
 | 12   | Create a roadmap from a list (after the MVP)                            | FR-25                             |
+| 13   | Landing page, and My roadmaps at `/roadmaps` (after the MVP)            | FR-26                             |
 
 The graph speed test came early because a bad result could have changed the choice of layout engine.
 

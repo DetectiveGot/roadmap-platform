@@ -1,13 +1,12 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { buttonStyles } from "@/components/button";
 import { cn } from "@/lib/cn";
 import { GOOGLE_SIGN_IN_URL } from "@/lib/api/session";
 
-/** Why the user sees this screen. "failed" also covers cancelling at Google. */
-export type SignInReason = "new" | "failed" | "expired";
+/** Why the user sees this screen. */
+export type SignInReason = "new" | "expired";
 
 export function SignIn({ reason }: { reason: SignInReason }) {
   const expired = reason === "expired";
@@ -35,18 +34,6 @@ export function SignIn({ reason }: { reason: SignInReason }) {
               : "Organize topics, see what comes first, and keep your notes beside them."}
           </p>
         </div>
-        {reason === "failed" && (
-          <p
-            role="alert"
-            className="flex gap-2.5 rounded-md border border-outline bg-panel px-3.5 py-3.5 text-sm sm:border-transparent sm:bg-raised"
-          >
-            <CircleAlert
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-danger"
-            />
-            Google sign-in didn’t finish. Try again.
-          </p>
-        )}
         <a
           href={GOOGLE_SIGN_IN_URL}
           className={cn(buttonStyles(), "h-12 sm:h-10")}

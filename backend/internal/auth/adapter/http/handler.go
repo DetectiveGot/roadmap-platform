@@ -18,7 +18,7 @@ type Handler struct {
 }
 
 type Config struct {
-	FrontendURL    string
+	RoadmapURL     string
 	FrontendOrigin string
 	SecureCookies  bool
 	CookieSameSite string
@@ -71,7 +71,7 @@ func (h *Handler) GoogleCallback(c fiber.Ctx) error {
 		return h.redirectLoginError(c, loginFailed)
 	}
 	h.setCredentials(c, credentials)
-	return c.Redirect().Status(fiber.StatusFound).To(h.config.FrontendURL)
+	return c.Redirect().Status(fiber.StatusFound).To(h.config.RoadmapURL)
 }
 
 // Values of the auth_error query parameter read by the frontend.
@@ -82,9 +82,9 @@ const (
 
 // The callback is a browser navigation, so a JSON error would leave the user on
 // a raw API response. Only fixed codes are sent, never provider or error text.
-// Configuration guarantees that FrontendURL has no query or fragment.
+// The user is not signed in, so they return to the site's start page.
 func (h *Handler) redirectLoginError(c fiber.Ctx, code string) error {
-	return c.Redirect().Status(fiber.StatusFound).To(h.config.FrontendURL + "?auth_error=" + code)
+	return c.Redirect().Status(fiber.StatusFound).To(h.config.FrontendOrigin + "?auth_error=" + code)
 }
 
 func (h *Handler) Logout(c fiber.Ctx) error {
