@@ -233,6 +233,14 @@ Every topic, regardless of hierarchy level, has a dedicated workspace containing
 - Notes
 - Learning resources
 
+### FR-27: Ask an External AI about a Topic
+
+Added after the MVP. Approved on 2026-12-29.
+
+- On a topic without subtopics, users can open ChatGPT or Claude in a new tab with a question that asks it to teach the topic. They can also copy the question for another AI chat.
+- The question contains the roadmap's title, the topic's title, description and parent, the topics already learned, and the topics that need this one next. It never contains notes or learning resources.
+- Nothing is sent until the user chooses to. The platform itself does not connect to an AI, and it does not save the answer.
+
 ### FR-20: Manage Notes
 
 - Each topic may have one independent note document.

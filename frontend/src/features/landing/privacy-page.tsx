@@ -61,6 +61,12 @@ export function PrivacyPage() {
             process your information so that the app can work. Vercel may also
             keep technical records, such as IP addresses.
           </Part>
+          <Part title="Asking an AI">
+            If you use Ask AI, your browser opens ChatGPT or Claude with a
+            question. It includes your roadmap’s title, the topic, related
+            topics and what you’ve learned, but not your notes. What happens to
+            it there follows that company’s own privacy policy.
+          </Part>
           <Part title="Deleting your information">
             You can delete your roadmaps, topics, notes and links in the app. To
             delete your account and everything in it, email us at{" "}

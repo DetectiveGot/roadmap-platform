@@ -188,6 +188,7 @@ Each step ends with something that works and can be tried.
 | 11   | Graph                                                                   | FR-24                             |
 | 12   | Create a roadmap from a list (after the MVP)                            | FR-25                             |
 | 13   | Landing page, and My roadmaps at `/roadmaps` (after the MVP)            | FR-26                             |
+| 14   | Ask AI about a topic (after the MVP)                                    | FR-27                             |
 
 The graph speed test came early because a bad result could have changed the choice of layout engine.
 
@@ -297,6 +298,7 @@ Approved on 2026-12-26 with the step 9 designs in Figma.
 - **"Edit prerequisites"** lists only the topics beside this one, because only those can be linked. A topic that already depends on this one, directly or through others, is greyed out with the reason, because adding it would make a circle.
 - **Each prerequisite saves at once**, one at a time. If a try that lost its connection was saved after all, trying again counts as added.
 - **Resources are loaded separately**, so a status change does not reload them. If they or the prerequisites fail to load, only that part shows "Try again".
+- **"Ask AI"** (approved on 2026-12-29) opens ChatGPT or Claude through a normal link that carries the question, so there is no AI key or cost. ChatGPT sends the question as soon as it opens. A group that is completely learned is named once instead of listing its topics, and a very long question names fewer learned topics, because an address cannot be too long.
 
 ### 9.10 Notes
 
