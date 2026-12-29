@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/cn";
 import { formatPercent } from "@/lib/format";
 import { countStatuses, descendantsOf, isLeaf } from "@/lib/topic-tree";
+import { AskAi } from "./ask-ai";
 import { TopicMenu } from "./topic-menu";
 
 const CHOICES: LearningStatus[] = [
@@ -29,10 +30,11 @@ const CHOICES: LearningStatus[] = [
   "skipped",
 ];
 
-/** The row under the title: the status or progress, and the "⋯" menu. */
+/** The row under the title: the status and "Ask AI", or progress, and the "⋯" menu. */
 export function TopicStatus({ topic, topics }: { topic: Topic; topics: Topic[] }) {
   return isLeaf(topic) ? (
     <StatusMenu topic={topic}>
+      <AskAi topic={topic} topics={topics} />
       <TopicMenu topic={topic} topics={topics} />
     </StatusMenu>
   ) : (
@@ -64,7 +66,7 @@ export function StatusMenu({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Menu open={open} onOpenChange={(next) => setOpen(next && !isPending)}>
           {/* Not `disabled`, because that would lose the keyboard focus. */}
           <MenuTrigger
