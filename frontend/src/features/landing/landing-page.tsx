@@ -2,6 +2,7 @@ import { Dots } from "@/components/dots";
 import { EXAMPLE_LIST } from "./example-list";
 import { ExampleRoadmap } from "./example-roadmap";
 import { ExampleTopic } from "./example-topic";
+import { Footer } from "./footer";
 import { SignInError } from "./sign-in-error";
 import { SignedInCheck } from "./signed-in";
 import { HeaderLink, StartLink } from "./start-links";
@@ -25,9 +26,7 @@ export function LandingPage() {
             <FromList />
             <LastStep />
           </main>
-          <footer className="pt-18 pb-10 md:pt-35 md:pb-13">
-            <p className="text-sm font-semibold text-brand">Roadmap</p>
-          </footer>
+          <Footer />
         </div>
       </div>
     </SignedInCheck>

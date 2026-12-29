@@ -17,6 +17,7 @@ This document covers the choices that are expensive to change later: addresses, 
 | Address                                       | Screen                                                                                       |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `/`                                           | Landing page                                                                                 |
+| `/privacy`                                    | Privacy page                                                                                 |
 | `/roadmaps`                                   | My roadmaps                                                                                  |
 | `/roadmaps/from-list`                         | Create a roadmap from a list                                                                 |
 | `/roadmaps/[roadmapId]`                       | Roadmap overview                                                                             |
@@ -27,6 +28,7 @@ This document covers the choices that are expensive to change later: addresses, 
 
 - **`group` and `topic` are never needed together.** Topics can be selected at every level. The address then changes from `group` to `topic`, and the level stays the same, because it is always the selected topic's parent. Closing the details panel changes it back. Storing both could produce an address that contradicts itself.
 - **`/` is public.** It introduces the app to everyone. Its buttons start Google sign-in, or say "Open my roadmaps" to someone already signed in. The logo inside the app opens `/roadmaps`.
+- **`/privacy` is public.** It says what the app saves about people. The landing page links to it, and so does Google's sign-in screen. Update its text and date when the app starts to save something else.
 - **Sign-in has no address.** It appears in place of any private page. After Google, the backend returns to its `ROADMAP_URL` setting, which is the address of `/roadmaps`. If sign-in failed or was cancelled, it returns to `/`, which shows the message.
 - **Dialogs and menus have no address.** They open over the current page.
 - **Addresses use IDs, not names.** Names can repeat and change, and the backend finds everything by ID.
@@ -45,6 +47,7 @@ This document covers the choices that are expensive to change later: addresses, 
 src/app/
   layout.tsx                          fonts and theme
   page.tsx                            landing page, without the sign-in check
+  privacy/page.tsx                    privacy page, also without it
   (app)/
     layout.tsx                        sign-in check, shared data
     roadmaps/page.tsx                 My roadmaps
@@ -73,7 +76,7 @@ In Figma, the desktop graph fills the window and has no normal top bar. On phone
 | ------------------- | -------------------------------------------------------------------------------------- |
 | `app/`              | Matches an address to a screen, and combines features. No logic.                       |
 | `features/auth`     | Sign-in and account menu (built)                                                       |
-| `features/landing`  | Landing page, with its example roadmap and the failed sign-in message                  |
+| `features/landing`  | Landing page, with its example roadmap and failed sign-in message, and privacy page    |
 | `features/roadmaps` | Roadmap list, overview, roadmap dialogs                                                |
 | `features/topics`   | Explorer, topic workspace, status menu, topic dialogs, notes, prerequisites, resources |
 | `features/graph`    | Graph canvas, group path, details panel                                                |

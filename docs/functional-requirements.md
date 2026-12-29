@@ -44,6 +44,7 @@ Added after the MVP. Approved on 2026-12-28.
 - It explains what the platform does, with one example roadmap.
 - Visitors can start Google sign-in from it.
 - Users who are already signed in can go from it to their roadmaps.
+- It links to a public privacy page, which says what the platform saves about people and why. Added on 2026-12-29.
 
 ## 3. Roadmap Management
 
