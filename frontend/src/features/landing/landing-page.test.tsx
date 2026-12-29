@@ -46,6 +46,10 @@ function open(address: string) {
   );
 }
 
+/** Every link except the ones at the bottom of the page. */
+const buttons = () =>
+  screen.getAllByRole("link").filter((link) => !link.closest("footer"));
+
 /** Lets the page hear every answer. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve)));
 
@@ -57,7 +61,7 @@ test.each([
   open("/");
   await settle();
   expect(fetch).toHaveBeenCalled();
-  const links = screen.getAllByRole("link");
+  const links = buttons();
   expect(links.map((link) => link.textContent)).toEqual([
     "Sign in",
     "Continue with Google",
@@ -83,7 +87,7 @@ test("every button opens the roadmaps of someone already signed in", async () =>
   answer = signedIn;
   open("/?auth_error=failed");
   await screen.findAllByText("Open my roadmaps");
-  const links = screen.getAllByRole("link");
+  const links = buttons();
   expect(links.map((link) => link.textContent)).toEqual([
     "Open my roadmaps",
     "Open my roadmaps",
@@ -93,6 +97,12 @@ test("every button opens the roadmaps of someone already signed in", async () =>
     expect(link.getAttribute("href")).toBe("/roadmaps");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(window.location.search).toBe("");
+});
+
+test("anyone can open the privacy page from the bottom", () => {
+  open("/");
+  const link = screen.getByRole("link", { name: "Privacy" });
+  expect(link.getAttribute("href")).toBe("/privacy");
 });
 
 test("the example list makes the roadmap in the picture", () => {
